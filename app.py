@@ -1,0 +1,239 @@
+"""Temporal Olfactory Forecaster - perfumer demo.
+
+Run:  streamlit run app.py
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+from src import config as paths
+from src.ingestion import load_formulas
+from src.model.config import ModelConfig
+from src.model.forecast import (
+    _bands,
+    ingredient_summary,
+    load_curated,
+    run_mixture,
+)
+
+WORKBOOK = paths.RAW_DIR / "Lead DS - Technical Case Study - Data.xlsx"
+TICKS = [60, 600, 3600, 6 * 3600, 24 * 3600, 48 * 3600]
+TICK_TEXT = ["1 min", "10 min", "1 h", "6 h", "24 h", "48 h"]
+CONF_COLOUR = {"high": "#c8e6c9", "medium": "#fff59d", "low": "#ffcc80", "guess": "#ef9a9a"}
+CLASS_COLOUR = {"top": "#4fc3f7", "heart": "#f06292", "base": "#8d6e63", "solvent": "#bdbdbd"}
+PALETTE = [
+    "#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b",
+    "#e377c2", "#7f7f7f", "#bcbd22", "#17becf", "#393b79", "#637939",
+]
+
+st.set_page_config(page_title="Temporal Olfactory Forecaster", layout="wide")
+
+
+@st.cache_data
+def get_formulas() -> pd.DataFrame:
+    return load_formulas(WORKBOOK)
+
+
+@st.cache_data
+def get_curated() -> pd.DataFrame:
+    return load_curated()
+
+
+@st.cache_data(show_spinner="Running forecast...")
+def forecast(mixture_id, ingredients, weights, curated, cfg_items):
+    cfg = ModelConfig(**dict(cfg_items))
+    res = run_mixture(mixture_id, list(ingredients), np.array(weights), curated, cfg)
+    return res, ingredient_summary(res)
+
+
+def time_axis(fig, title=""):
+    fig.update_xaxes(type="log", tickvals=TICKS, ticktext=TICK_TEXT, title="time after application")
+    fig.update_layout(title=title, height=480, margin=dict(l=10, r=10, t=50, b=10), legend=dict(font=dict(size=10)))
+    return fig
+
+
+def band_figure(t, central, lo, hi, names, colours, ylog=False, title=""):
+    fig = go.Figure()
+    for k, name in enumerate(names):
+        c = colours[k % len(colours)]
+        fig.add_trace(go.Scatter(x=np.r_[t, t[::-1]], y=np.r_[hi[:, k], lo[::-1, k]], fill="toself",
+                                 fillcolor=c, opacity=0.15, line=dict(width=0), hoverinfo="skip",
+                                 showlegend=False, legendgroup=name))
+        fig.add_trace(go.Scatter(x=t, y=central[:, k], name=name.title(), line=dict(color=c, width=2),
+                                 legendgroup=name))
+    if ylog:
+        fig.update_yaxes(type="log")
+    return time_axis(fig, title)
+
+
+# ---------------------------------------------------------------------------
+# Sidebar
+# ---------------------------------------------------------------------------
+formulas = get_formulas()
+curated_base = get_curated()
+
+st.sidebar.title("Forecast settings")
+mixture_id = st.sidebar.selectbox("Mixture", sorted(formulas["mixture_id"].unique()))
+mix = formulas[formulas["mixture_id"] == mixture_id]
+ingredients = mix["ingredient_normalized"].tolist()
+
+st.sidebar.subheader("Dosage (wt %)")
+renormalise = st.sidebar.checkbox(
+    "Renormalise to 100 %", value=True,
+    help="On: the applied amount stays the same and the slider changes the composition. "
+         "Off: extra material is added on top (applied amount scales with the formula total).")
+weights = []
+for ing, w0 in zip(ingredients, mix["weight_pct"]):
+    weights.append(st.sidebar.slider(ing.title(), 0.0, max(60.0, float(w0) * 2), float(w0), 0.05, key=f"w_{mixture_id}_{ing}"))
+total = float(sum(weights))
+st.sidebar.caption(f"Formula total: {total:.2f} %" + (" (renormalised to 100 %)" if renormalise else ""))
+
+st.sidebar.subheader("Conditions")
+temp_c = st.sidebar.slider("Temperature (°C)", 20.0, 37.0, 25.0, 0.5,
+                           help="32 °C ≈ skin. Vapour pressures are scaled from 25 °C with one generic ΔHvap.")
+load = st.sidebar.slider("Applied dose (mg/cm²)", 0.1, 5.0, 1.0, 0.1)
+k = st.sidebar.select_slider("Evaporation mass-transfer coefficient k (m/s)",
+                             options=[0.001, 0.002, 0.005, 0.01, 0.02], value=0.005,
+                             help="Still air ≈ 0.001-0.01. All time scales scale with dose / k.")
+dilution = st.sidebar.select_slider("Fraction of surface headspace reaching the nose",
+                                    options=[0.001, 0.01, 0.1, 1.0], value=1.0)
+
+st.sidebar.subheader("Perception")
+psycho = st.sidebar.radio("Dose-response", ["hill", "stevens"], horizontal=True)
+ov50 = st.sidebar.select_slider("Hill: odour value at half-max", options=[10.0, 30.0, 100.0, 300.0, 1000.0], value=100.0)
+n_exp = st.sidebar.slider("Exponent n", 0.2, 1.0, 0.5, 0.05)
+n_mc = st.sidebar.select_slider("Monte Carlo draws (uncertainty bands)", options=[0, 25, 50, 100, 200], value=50)
+
+# ---------------------------------------------------------------------------
+# Data overrides
+# ---------------------------------------------------------------------------
+st.title("Temporal Olfactory Forecaster")
+st.caption("Raoult evaporation from a thin film → headspace → odour value → perceived intensity → notes. "
+           "Lines = central values, bands = 5-95 % over the data ranges. Indicative, uncalibrated.")
+
+with st.expander("Override vapour pressure / odour threshold per ingredient"):
+    st.write("Edit the central values. Low/high ranges are scaled by the same factor.")
+    cur = curated_base.loc[ingredients]
+    edit = st.data_editor(
+        pd.DataFrame({"vp_pa_25c": cur["vp_pa_25c"], "odt_ppb": cur["odt_ppb"]}),
+        key=f"ovr_{mixture_id}", width="stretch",
+        column_config={"vp_pa_25c": st.column_config.NumberColumn("Psat 25 °C (Pa)", format="%.4g"),
+                       "odt_ppb": st.column_config.NumberColumn("Odour threshold (ppb)", format="%.4g")},
+    )
+curated = curated_base.copy()
+for ing in ingredients:
+    for col, lo, hi in (("vp_pa_25c", "vp_pa_low", "vp_pa_high"), ("odt_ppb", "odt_ppb_low", "odt_ppb_high")):
+        new, old = edit.loc[ing, col], curated_base.loc[ing, col]
+        if pd.notna(new) and pd.notna(old) and old > 0 and new > 0 and new != old:
+            f = new / old
+            curated.loc[ing, [col, lo, hi]] = curated_base.loc[ing, [col, lo, hi]].to_numpy(float) * f
+
+cfg_items = tuple(sorted(dict(
+    temperature_k=273.15 + temp_c,
+    film_load_kg_m2=load * 0.01 * ((total / 100.0) if not renormalise else 1.0),
+    mass_transfer_coeff_m_s=k,
+    nose_dilution=dilution,
+    psychophysics=psycho,
+    hill_ov50=ov50,
+    hill_n=n_exp,
+    stevens_n=n_exp,
+    n_monte_carlo=n_mc,
+).items()))
+
+if total <= 0:
+    st.warning("All dosages are zero.")
+    st.stop()
+
+res, summary = forecast(mixture_id, tuple(ingredients), tuple(weights), curated, cfg_items)
+t = res.times_s[1:]
+names = res.ingredients
+
+# ---------------------------------------------------------------------------
+# Tabs
+# ---------------------------------------------------------------------------
+tab_int, tab_notes, tab_time, tab_hs, tab_data = st.tabs(
+    ["Perceived intensity", "Notes over time", "Top / heart / base", "Headspace", "Data quality"])
+
+with tab_int:
+    c, lo, _, hi = _bands(res.intensity, res.cfg)
+    odor = [i for i, n in enumerate(names) if res.curated.loc[n, "role"] != "solvent"]
+    fig = band_figure(t, c[1:, odor], lo[1:, odor], hi[1:, odor], [names[i] for i in odor], PALETTE,
+                      title="Perceived intensity per ingredient (0-10)")
+    fig.update_yaxes(title="intensity", range=[0, res.cfg.intensity_max if psycho == "hill" else None])
+    st.plotly_chart(fig, width="stretch")
+    st.caption("Each ingredient is rated as if smelled alone: no masking or synergy between ingredients.")
+
+with tab_notes:
+    c_notes = res.notes[0, 1:, :]
+    tot = c_notes.sum(axis=1, keepdims=True)
+    share = np.divide(c_notes, tot, out=np.zeros_like(c_notes), where=tot > 0)
+    order = np.argsort(-c_notes.max(axis=0))
+    col1, col2 = st.columns(2)
+    with col1:
+        fig = go.Figure()
+        for j, d in enumerate(order):
+            fig.add_trace(go.Scatter(x=t, y=share[:, d], name=res.vocab[d], stackgroup="one",
+                                     line=dict(width=0.5, color=PALETTE[j % len(PALETTE)])))
+        fig.update_yaxes(title="share of note profile", range=[0, 1])
+        st.plotly_chart(time_axis(fig, "Note profile (share)"), width="stretch")
+    with col2:
+        idx = np.unique(np.geomspace(1, len(t) - 1, 60).astype(int))
+        fig = go.Figure(go.Heatmap(z=c_notes[idx][:, order].T, x=t[idx], y=[res.vocab[d] for d in order],
+                                   colorscale="Magma", colorbar=dict(title="intensity")))
+        st.plotly_chart(time_axis(fig, "Note intensity heat map"), width="stretch")
+    times = res.cfg.summary_times_s
+    rows = []
+    for tt in times:
+        j = int(np.argmin(np.abs(res.times_s - tt)))
+        top = np.argsort(-res.notes[0, j])[:3]
+        rows.append({"time": TICK_TEXT[TICKS.index(tt)] if tt in TICKS else f"{tt / 60:.0f} min",
+                     **{f"#{r + 1}": f"{res.vocab[d]} ({res.notes[0, j, d]:.1f})" for r, d in enumerate(top)}})
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+
+with tab_time:
+    s = summary.copy()
+    s["end_h"] = s["last_perceived_h"].fillna(0)
+    s = s.sort_values("t50_mass_h")
+    fig = go.Figure()
+    for cls, colour in CLASS_COLOUR.items():
+        sub = s[s["note_class"] == cls]
+        if sub.empty:
+            continue
+        fig.add_trace(go.Bar(y=sub["ingredient"].str.title(), x=sub["end_h"] * 3600, base=1, orientation="h",
+                             marker_color=colour, name=f"{cls}: perceived (OV ≥ 1)"))
+    fin = s[np.isfinite(s["t50_mass_h"])]
+    fig.add_trace(go.Scatter(y=fin["ingredient"].str.title(), x=fin["t50_mass_h"] * 3600, mode="markers",
+                             marker=dict(symbol="line-ns-open", size=16, color="black", line=dict(width=3)),
+                             name="50 % evaporated"))
+    fig.update_layout(barmode="overlay")
+    time_axis(fig, "When each ingredient is perceived (bar) and half-evaporated (tick)")
+    fig.update_yaxes(autorange="reversed")
+    st.plotly_chart(fig, width="stretch")
+    st.caption(f"Class by time to 50 % evaporated: top ≤ {res.cfg.top_max_h} h, heart ≤ {res.cfg.heart_max_h} h, base beyond.")
+    st.dataframe(summary[["ingredient", "note_class", "weight_pct", "initial_mole_fraction", "t50_mass_h",
+                          "t50_mass_h_p05", "t50_mass_h_p95", "initial_odour_value", "last_perceived_h"]].round(3),
+                 hide_index=True, width="stretch")
+
+with tab_hs:
+    c, lo, _, hi = _bands(res.conc_ppb, res.cfg)
+    fig = band_figure(t, c[1:], lo[1:], hi[1:], names, PALETTE, ylog=True, title="Headspace above the film (ppb v/v)")
+    fig.update_yaxes(title="ppb", range=[-4, 6])
+    st.plotly_chart(fig, width="stretch")
+    st.caption("Raoult's law, activity coefficients = 1. The solvent (DPG) dilutes everything and, as it "
+               "evaporates, raises the other ingredients' headspace.")
+
+with tab_data:
+    cols = ["role", "identity_name", "identity_confidence", "vp_pa_25c", "vp_pa_low", "vp_pa_high", "vp_confidence", "vp_verified",
+            "vp_source", "odt_ppb", "odt_ppb_low", "odt_ppb_high", "odt_confidence", "odt_verified", "odt_source", "descriptors", "notes"]
+    dq = res.curated[[c for c in cols if c in res.curated.columns]]
+
+    def colour(v):
+        return f"background-color: {CONF_COLOUR[v]}" if v in CONF_COLOUR else ""
+
+    st.dataframe(dq.style.map(colour, subset=[c for c in dq.columns if c.endswith("confidence")]),
+                 width="stretch")
+    st.caption("Confidence: green = high, yellow = medium, orange = low, red = guess. "
+               "See data/curated/PROVENANCE.md for sources and conflicts.")

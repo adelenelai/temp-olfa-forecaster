@@ -216,6 +216,27 @@ Outputs in `outputs/`:
 | `forecast_notes_summary.csv` | top-3 notes at 1 min, 15 min, 1 h, 6 h, 24 h with bands |
 | `forecast_timeseries.csv`, `forecast_notes.csv` | full time series (not committed; regenerate in seconds) |
 
+## Demo app (for perfumers)
+
+```bash
+conda activate givaudan-rdkit-2026091   # streamlit + plotly installed there
+streamlit run app.py                    # opens http://localhost:8501
+```
+
+Sidebar: pick a mixture; dosage slider per ingredient ("Renormalise to 100 %"
+on = composition changes at constant applied amount; off = extra material is
+added on top, so the applied amount scales with the formula total);
+temperature (vapour pressures scaled from 25 °C with one generic
+ΔHvap = 60 kJ/mol), applied dose, evaporation coefficient k, fraction of
+headspace reaching the nose, Hill/Stevens dose-response, number of Monte
+Carlo draws (default 50 for speed). An expander lets you override any
+ingredient's vapour pressure or odour threshold (its range scales with it).
+
+Tabs: perceived intensity per ingredient with 5-95 % bands; notes over time
+(stacked share + heat map + top-3 table); top/heart/base timeline (bar =
+time perceived, tick = 50 % evaporated); headspace; data quality (value,
+range, source, confidence and verified flag per ingredient, colour-coded).
+
 ## The four steps
 
 **(a) Liquid phase / evaporation** (`src/model/physics.py`). wt% -> moles per
@@ -249,26 +270,32 @@ high values. Lines are the central run; bands are 5-95 % percentiles.
 
 ## Data provenance
 
+Values were checked against sources on 2026-12-18; see
+`data/curated/PROVENANCE.md` for every source, conflict and exclusion.
+All 17 vapour pressures now come from a source that was opened (PubChem/HSDB,
+ChemicalBook, supplier pages); 6 of 16 odour thresholds do (Nagata 2003,
+Symrise data sheets, Firmenich/Chapuis 2011, Leffingwell, Abraham 2012). The
+other 10 thresholds are still guesses and are flagged `guess`.
+
 `data/curated/ingredients_curated.csv` holds one row per ingredient with
 identity (CAS, PubChem CID, SMILES, MW - retrieved from PubChem on 2026-12-18),
 vapour pressure at 25 C (Pa), odour detection threshold in air (ppb v/v), and
-ordered descriptors. **Every value has its own source and confidence column**
-(high / medium / low / guess). Identities are mostly high confidence; most
-vapour pressures are medium/low (recalled literature or order-of-magnitude
-estimates, not re-verified); most odour thresholds are **guesses**. The ranges
-are wide on purpose, and the bands in the plots show what that costs.
+ordered descriptors. **Every value has its own source, confidence column**
+(high / medium / low / guess) **and a verified flag** (source opened or not).
+The ranges cover conflicting sources, and the bands in the plots show what
+that costs.
 
 Identity decisions worth reviewing:
-- `AUBEPINE PARA CRESOL` -> p-anisaldehyde (Aubepine is the anisaldehyde trade
+- **ASSUMPTION (pending confirmation)** `AUBEPINE PARA CRESOL` -> p-anisaldehyde (Aubepine is the anisaldehyde trade
   name; "para cresol" read as the production route). If it is actually
   p-cresyl methyl ether, it becomes a much more volatile top note.
-- `PEACH PURE` is a blend; modelled by gamma-undecalactone as a stand-in.
+- **ASSUMPTION (pending confirmation)** `PEACH PURE` is a blend; modelled by gamma-undecalactone as a stand-in.
 - `FIXOLIDE` -> tonalide (AHTN). `DPG` -> 1,1'-oxydi-2-propanol (CID 8087).
   The CAS 25265-71-8 PubChem record (CID 134692469) is a two-isomer record
   with MW 268 and must not be used for mole fractions.
 - `DPG` is a solvent: no odour, but it takes ~46 % of the moles in
-  Mixture 2, dilutes every odorant and evaporates (t50 ~3 h), which
-  *raises* the odorants' headspace as it leaves.
+  Mixture 2, dilutes every odorant and evaporates (t50 ~1 h with the
+  verified 4.25 Pa), which *raises* the odorants' headspace as it leaves.
 
 Identity resolution now also tries an alias table
 (`PUBCHEM_SEARCH_ALIASES` in `src/resolution.py`) when the exact name fails,

@@ -3,3 +3,7 @@ openpyxl>=3.1
 requests>=2.31
 python-dotenv>=1.0
 pytest>=8.0
+streamlit>=1.40
+plotly>=5.20
+numpy>=1.26
+matplotlib>=3.8

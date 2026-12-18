@@ -1,0 +1,63 @@
+# Provenance of curated ingredient data
+
+Checked 2026-12-18. **"Verified" means a source page was actually opened** in
+that check; the value and URL are in `ingredients_curated.csv`
+(`vp_source`, `odt_source`, `vp_verified`, `odt_verified`). Nothing marked
+verified comes from memory. Units: vapour pressure in Pa at 25 °C
+(1 mmHg = 133.322 Pa); odour detection threshold in ppb v/v in **air**
+(ppb = ng/L × 24.45 / MW).
+
+Sources that could be opened: PubChem PUG-View (HSDB / ICSC experimental
+values), ChemicalBook CAS pages (Pa values that look like REACH dossier
+entries but are unlabelled), Parchem / Perflavory (Good Scents-format values,
+often estimates), Kao product pages, Nagata 2003 triangle odour bag table
+(Japan MoE), Symrise ingredient data sheets ("Threshold in Air"), Abraham
+et al. 2012 dataset (via Pyrfume), Leffingwell chirality pages, Chapuis
+(Firmenich) 2011 Perfumer & Flavorist. **Not reachable** (HTTP 403 or
+captcha): The Good Scents Company, ECHA dossiers, RIFM monographs, PMC. Those
+are the obvious next sources.
+
+## Summary
+
+| | vapour pressure | odour threshold |
+|---|---|---|
+| verified (source opened) | 17 / 17 | 6 / 16 odorants |
+| high confidence | 6 | 0 |
+| still a guess | 0 | 10 |
+
+## Assumptions pending Leo's confirmation
+
+- **AUBEPINE PARA CRESOL = p-anisaldehyde** (Aubépine is the trade name for
+  anisaldehyde; "para cresol" read as the p-cresol production route).
+  Alternative **p-cresyl methyl ether** (4-methylanisole, CAS 104-93-8):
+  Psat ≈ 152 Pa (1.14 mmHg, Haz-Map via PubChem, T unstated) vs 4.4 Pa for
+  anisaldehyde, i.e. ~35x more volatile → a top note gone within minutes;
+  threshold 1.2 ppb (ChemicalBook, unsourced) or 200 ppb (medium unstated).
+- **PEACH PURE = gamma-undecalactone** only. It is a blend; supplier
+  composition needed.
+
+## Per ingredient
+
+| ingredient | vapour pressure (Pa) | odour threshold (ppb) | notes / conflicts |
+|---|---|---|---|
+| Dipentene | 207 (HSDB, Boublik, extrapolated) – high | 38 (Nagata, air) – medium | Enantiomer thresholds 200–9,860 ppb (Leffingwell, Abraham): range covers them |
+| Limonene | 264 (HSDB, Yaws) – high | 38 (Nagata) – medium | (R)-(+): 200 ppb Leffingwell vs 9,860 ppb Abraham – >100x conflict |
+| Linalool | 21 (HSDB; ICSC) – high | 10 (Christoph GC-O: R 9–11, S 35–40) – low | Symrise 0.79 ppb vs Abraham/OECD ~1,000 ppb: ~1000x conflict |
+| Benzyl acetate | 23.6 (HSDB, Daubert & Danner) – high | **guess** 10 | ICSC lists 190 Pa (outlier). No air threshold found |
+| Aubepine (p-anisaldehyde) | 4.39 (HSDB, Ohe, extrapolated) – medium | **guess** 8 | ASSUMPTION identity (see above) |
+| DMBCA | 2.9 (ChemicalBook 1.9–2.9) – medium | **guess** 20 | Parchem 6.7 Pa (likely estimate) |
+| Allyl cyclohexyl propionate | 3.8 (ChemicalBook) – medium | 15.7 (Symrise, air) – medium | Parchem 1.23 Pa |
+| Peach Pure (γ-undecalactone) | 0.30 (ChemicalBook 0.27, Parchem 0.36, Kao <0.55) – medium | **guess** 1 | ASSUMPTION identity |
+| Hexyl salicylate | 0.077 (ChemicalBook @23 °C) – low | **guess** 50 | Parchem 2.7 Pa @20 °C **excluded**: higher than lighter esters |
+| Benzyl benzoate | 0.030 (HSDB, Daubert & Danner) – high | **guess** 1000 | weak odour |
+| Fixolide (tonalide) | 0.068 (HSDB, Balk & Ford 1999, T unstated) – medium | **guess** 1 | Leffingwell lists threshold "NA" |
+| Hedione | 0.21 (ChemicalBook; Good Scents est 0.13) – medium | **0.030** (Firmenich, Chapuis 2011: 0.28 ng/L for 10:90 cis:trans) – medium | Was guessed at 10 ppb: **~300x correction**. Leffingwell 15–240 ppb are *recognition* thresholds of isomers. Medium "air" inferred from ng/L |
+| Ambroxan | 0.066 (ChemicalBook; Kao <0.52) – medium | 0.65 (Symrise, air) – medium | Leffingwell (−) 0.3 / (+) 2.4 ppb. Parchem 1.2 Pa excluded (above Kao bound) |
+| Evernyl | 0.002 (ChemicalBook @24 °C) – low | **guess** 1 | single unlabelled source |
+| DPG | 4.25 (HSDB, Daubert & Danner; CRC; ICSC 4 Pa) – high | n/a (odourless) | Was 1.5 Pa: **~3x correction**, evaporates faster |
+| Ethyl maltol | 0.2 (ChemicalBook @24 °C) – low | **guess** 20 | Parchem 0.029 Pa |
+| Safranal | 15 (ChemicalBook 10.3 @20 °C; Parchem 17.9) – medium | **guess** 1 | only an unopened snippet (~0.5–1 ppb) |
+
+Remaining guesses (odour thresholds): benzyl acetate, p-anisaldehyde, DMBCA,
+γ-undecalactone, hexyl salicylate, benzyl benzoate, tonalide, Evernyl,
+ethyl maltol, safranal.

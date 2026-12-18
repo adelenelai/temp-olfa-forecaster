@@ -57,6 +57,15 @@ def sample_parameters(curated: pd.DataFrame, cfg: ModelConfig) -> tuple[np.ndarr
     return np.column_stack(psat_cols), np.column_stack(odt_cols)
 
 
+def psat_temperature_factor(cfg: ModelConfig) -> float:
+    """Clausius-Clapeyron scaling from the data temperature to cfg.temperature_k."""
+    from .config import R
+
+    if cfg.temperature_k == cfg.psat_reference_k:
+        return 1.0
+    return float(np.exp(-cfg.dh_vap_kj_mol * 1000 / R * (1 / cfg.temperature_k - 1 / cfg.psat_reference_k)))
+
+
 @dataclass
 class ForecastResult:
     mixture_id: str
@@ -92,6 +101,7 @@ def run_mixture(
     n0 = weight_pct_to_moles(w, mw, cfg.film_load_kg_m2)
 
     psat, odt = sample_parameters(cur, cfg)
+    psat = psat * psat_temperature_factor(cfg)
     times = output_times(cfg)
     moles = evaporate(n0, psat, times, cfg)
     hs = headspace(moles, psat, mw, cfg)

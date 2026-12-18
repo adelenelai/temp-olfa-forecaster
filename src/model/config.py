@@ -24,6 +24,11 @@ class ModelConfig:
     t_first_s: float = 1.0
     # Integrator: limit relative change of total moles per sub-step.
     max_rel_change_per_step: float = 0.01
+    # Vapour pressures in the data are at this temperature. If temperature_k
+    # differs, Psat is scaled with Clausius-Clapeyron using one generic
+    # enthalpy of vaporisation for every ingredient (rough approximation).
+    psat_reference_k: float = 298.15
+    dh_vap_kj_mol: float = 60.0
     # Film treated as dry below this fraction of initial total moles.
     dry_fraction: float = 1e-6
 
