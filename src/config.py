@@ -1,0 +1,19 @@
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = PROJECT_ROOT / "data"
+RAW_DIR = DATA_DIR / "raw"
+PROCESSED_DIR = DATA_DIR / "processed"
+CANDIDATES_DIR = DATA_DIR / "candidates"
+
+FORMULAS_FILE = PROCESSED_DIR / "formulas_clean.csv"
+REGISTRY_FILE = PROCESSED_DIR / "ingredient_registry.csv"
+VALIDATION_FILE = PROCESSED_DIR / "validation_report.json"
+OVERRIDES_FILE = PROCESSED_DIR / "identity_overrides.csv"
+CANDIDATES_FILE = CANDIDATES_DIR / "pubchem_candidates.csv"
+SEARCH_LOG_FILE = CANDIDATES_DIR / "pubchem_search_log.csv"
+PROPERTIES_FILE = PROCESSED_DIR / "chemical_properties.csv"
+ENRICHMENT_LOG_FILE = PROCESSED_DIR / "enrichment_log.csv"
+
+for directory in (RAW_DIR, PROCESSED_DIR, CANDIDATES_DIR):
+    directory.mkdir(parents=True, exist_ok=True)

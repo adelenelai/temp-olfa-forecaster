@@ -1,0 +1,10 @@
+{
+  "row_count": 17,
+  "mixture_totals_weight_pct": {
+    "Test Mixture 1": 100.0,
+    "Test Mixture 2": 99.99999999999999
+  },
+  "duplicate_ingredients": [],
+  "issues": [],
+  "is_valid": true
+}
