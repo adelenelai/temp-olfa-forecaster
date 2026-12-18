@@ -1,0 +1,121 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from src.model.config import R, ModelConfig
+from src.model.forecast import load_curated, run_mixture
+from src.model.perception import descriptor_weights, intensity, odour_value
+from src.model.physics import evaporate, headspace, output_times, weight_pct_to_moles
+
+FAST = ModelConfig(n_monte_carlo=10, t_end_s=24 * 3600.0, n_time_points=120)
+
+
+def _toy(psat=(100.0, 1.0), wt=(50.0, 50.0), mw=(150.0, 150.0), cfg=FAST):
+    n0 = weight_pct_to_moles(wt, mw, cfg.film_load_kg_m2)
+    times = output_times(cfg)
+    moles = evaporate(n0, np.array([psat]), times, cfg)
+    return n0, times, moles
+
+
+def test_weight_to_moles_conserves_mass():
+    mw = np.array([136.0, 226.0, 134.0])
+    n0 = weight_pct_to_moles([10, 50, 40], mw, 0.01)
+    assert np.isclose((n0 * mw / 1000).sum(), 0.01)
+
+
+def test_mass_never_increases_and_never_negative():
+    _, _, moles = _toy()
+    assert (moles >= 0).all()
+    assert (np.diff(moles, axis=1) <= 1e-18).all()
+
+
+def test_mass_balance_matches_integrated_flux():
+    """Mass lost from the film equals the time-integral of the evaporation flux."""
+    cfg = ModelConfig(n_monte_carlo=0, t_end_s=3600.0, n_time_points=4000, t_first_s=0.01)
+    mw = np.array([150.0, 200.0])
+    psat = np.array([[20.0, 0.5]])
+    n0 = weight_pct_to_moles([30, 70], mw, cfg.film_load_kg_m2)
+    times = output_times(cfg)
+    moles = evaporate(n0, psat, times, cfg)
+    hs = headspace(moles, psat, mw, cfg)
+    flux_mol = cfg.mass_transfer_coeff_m_s * hs["partial_pressure_pa"][0] / (R * cfg.temperature_k)
+    evaporated = np.trapezoid(flux_mol, times, axis=0)
+    lost = n0 - moles[0, -1]
+    assert np.allclose(evaporated, lost, rtol=0.02)
+
+
+def test_more_volatile_component_goes_first():
+    n0, _, moles = _toy(psat=(100.0, 1.0))
+    frac = moles[0] / n0
+    assert (frac[1:, 0] <= frac[1:, 1] + 1e-12).all()
+    # when the volatile one is ~gone, most of the heavy one is still there
+    j = np.nonzero(frac[:, 0] < 0.01)[0][0]
+    assert frac[j, 1] > 0.5
+
+
+def test_zero_dose_gives_zero_intensity():
+    cfg = FAST
+    mw = np.array([150.0, 150.0])
+    psat = np.array([[10.0, 10.0]])
+    n0 = weight_pct_to_moles([0.0, 100.0], mw, cfg.film_load_kg_m2)
+    moles = evaporate(n0, psat, output_times(cfg), cfg)
+    hs = headspace(moles, psat, mw, cfg)
+    I = intensity(odour_value(hs["conc_ppb"], np.array([1.0, 1.0])), cfg)
+    assert np.all(I[..., 0] == 0)
+    assert np.all(I[0, 0, 1] > 0)
+
+
+def test_solvent_without_threshold_has_no_odour():
+    ov = odour_value(np.array([1e6, 1e6]), np.array([np.nan, 10.0]))
+    assert ov[0] == 0 and ov[1] == 1e5
+
+
+@pytest.mark.parametrize("model", ["hill", "stevens"])
+def test_intensity_monotonic_in_odour_value(model):
+    cfg = ModelConfig(psychophysics=model)
+    I = intensity(np.geomspace(1, 1e5, 50), cfg)
+    assert (np.diff(I) >= 0).all()
+
+
+def test_hill_is_bounded():
+    cfg = ModelConfig()
+    assert intensity(np.array([1e12]), cfg)[0] <= cfg.intensity_max
+
+
+def test_descriptor_weights_sum_to_one_per_ingredient():
+    vocab, W = descriptor_weights([["citrus", "fresh"], ["floral"], []], ModelConfig())
+    assert vocab == ["citrus", "fresh", "floral"]
+    assert np.allclose(W.sum(axis=1), [1, 1, 0])
+    assert W[0, 0] > W[0, 1]
+
+
+def test_solvent_dilutes_headspace():
+    """Adding DPG lowers the odorant mole fraction and therefore its headspace."""
+    cfg = FAST
+    mw = np.array([136.0, 134.0])
+    psat = np.array([[264.0, 1.5]])
+    t = output_times(cfg)[:1]
+    neat = headspace(evaporate(weight_pct_to_moles([100, 0], mw, 0.01), psat, t, cfg), psat, mw, cfg)
+    diluted = headspace(evaporate(weight_pct_to_moles([10, 90], mw, 0.01), psat, t, cfg), psat, mw, cfg)
+    assert diluted["conc_ppb"][0, 0, 0] < 0.2 * neat["conc_ppb"][0, 0, 0]
+
+
+def test_curated_table_covers_all_ingredients_with_sane_ranges():
+    cur = load_curated()
+    assert len(cur) == 17
+    odorants = cur[cur.role == "odorant"]
+    assert (cur.vp_pa_low <= cur.vp_pa_25c).all() and (cur.vp_pa_25c <= cur.vp_pa_high).all()
+    assert (odorants.odt_ppb_low <= odorants.odt_ppb).all() and (odorants.odt_ppb <= odorants.odt_ppb_high).all()
+    assert cur.loc["DPG", "role"] == "solvent"
+    for col in ("vp_confidence", "odt_confidence", "identity_confidence"):
+        assert set(cur[col]) <= {"high", "medium", "low", "guess"}
+
+
+def test_run_mixture_end_to_end():
+    cur = load_curated()
+    res = run_mixture("toy", ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40], cur, FAST)
+    assert res.intensity.shape == (FAST.n_monte_carlo + 1, FAST.n_time_points, 3)
+    assert np.all(res.intensity[..., 2] == 0)  # DPG odourless
+    assert np.isfinite(res.notes).all()
+    with pytest.raises(KeyError):
+        run_mixture("bad", ["NOT AN INGREDIENT"], [100], cur, FAST)

@@ -31,6 +31,19 @@ SCENTO_DELAY = 0.5
 
 PUBCHEM_DELAY = 0.3
 
+# Search aliases for trade names, grade words and abbreviations that an
+# exact-name PubChem search cannot resolve. Used only when the exact name
+# returns nothing; results stay "unreviewed" candidates.
+PUBCHEM_SEARCH_ALIASES = {
+    "LINALOOL SYNTHETIC": "linalool",
+    "BENZYL ACETATE EXTRA": "benzyl acetate",
+    "DPG": "1,1'-oxydi-2-propanol",  # main DPG isomer, CID 8087
+    # Aubepine = trade name for p-anisaldehyde; "para cresol" read as the
+    # p-cresol production route. Judgement call - see curated table.
+    "AUBEPINE PARA CRESOL": "4-methoxybenzaldehyde",
+    "FIXOLIDE": "tonalide",
+}
+
 
 # ---------------------------------------------------------------------
 # Helpers
@@ -255,6 +268,11 @@ def search_pubchem_material(
 
     # A failure here is a search failure and is handled by the caller.
     cids = client.search_name(ingredient_name)
+    search_term = ingredient_name
+
+    if not cids and ingredient_name in PUBCHEM_SEARCH_ALIASES:
+        search_term = PUBCHEM_SEARCH_ALIASES[ingredient_name]
+        cids = client.search_name(search_term)
 
     candidates = []
 
@@ -264,7 +282,7 @@ def search_pubchem_material(
             "ingredient_id": ingredient.get("ingredient_id"),
             "ingredient_raw": ingredient.get("ingredient_raw"),
             "ingredient_normalized": ingredient_name,
-            "candidate_name": ingredient_name,
+            "candidate_name": search_term,
             "cid": cid,
             "source": "pubchem",
             "cas_number": None,
@@ -293,10 +311,12 @@ def search_pubchem_material(
                     ),
                     "iupac_name": properties.get("IUPACName"),
                     "canonical_smiles": properties.get(
-                        "CanonicalSMILES"
+                        "ConnectivitySMILES",
+                        properties.get("CanonicalSMILES"),
                     ),
                     "isomeric_smiles": properties.get(
-                        "IsomericSMILES"
+                        "SMILES",
+                        properties.get("IsomericSMILES"),
                     ),
                     "property_status": "retrieved",
                 })

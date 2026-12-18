@@ -188,3 +188,104 @@ The PubChem client has request timeouts, a small delay between calls, and
 handles 404 responses. For larger workloads, add persistent caching and comply
 with PubChem's current usage guidance. Do not repeatedly query the same names
 unnecessarily.
+
+---
+
+# Temporal forecast model (v0.1)
+
+A deliberately simple, interpretable first model that predicts how each
+ingredient evaporates, what reaches the nose, how strong it smells and which
+notes dominate over time. Every parameter is in `src/model/config.py`.
+
+## Run it
+
+```bash
+conda activate givaudan-rdkit-2026091   # needs pandas, numpy, matplotlib, openpyxl
+python -m src.cli forecast              # optional: --n-mc 500 --psychophysics stevens
+pytest -q
+```
+
+Outputs in `outputs/`:
+
+| file | content |
+|---|---|
+| `test_mixture_N_headspace.png` | headspace ppb per ingredient vs time (5-95 % band) |
+| `test_mixture_N_intensity.png` | perceived intensity per ingredient vs time (5-95 % band) |
+| `test_mixture_N_notes.png` | note-profile shares and note intensities vs time |
+| `forecast_ingredient_summary.csv` | mole fraction, t50, top/heart/base, initial odour value, last time perceived |
+| `forecast_notes_summary.csv` | top-3 notes at 1 min, 15 min, 1 h, 6 h, 24 h with bands |
+| `forecast_timeseries.csv`, `forecast_notes.csv` | full time series (not committed; regenerate in seconds) |
+
+## The four steps
+
+**(a) Liquid phase / evaporation** (`src/model/physics.py`). wt% -> moles per
+m2 of film (load 1 mg/cm2). Each component evaporates at
+`dn_i/dt = -k * x_i * Psat_i / (R T)` (mass flux `k x_i Psat_i MW_i / RT`),
+with `x_i` the current mole fraction (Raoult's law, activity coefficients = 1)
+and a single gas-side mass-transfer coefficient `k = 0.005 m/s`. Integrated
+with a positive, monotone semi-implicit scheme. Because total flux does not
+fall as the film thins, the film dries in finite time; below 1e-6 of the
+initial moles it is treated as dry. **All time scales scale with
+load / k**, so absolute times are indicative; relative ordering is robust.
+
+**(b) Headspace.** Equilibrium vapour just above the film:
+`p_i = x_i Psat_i`, `C_i = x_i Psat_i MW_i / RT` (reported in ng/L) and in ppb
+(v/v). `nose_dilution` (default 1 = blotter sniff) scales what reaches the nose.
+
+**(c) Perceived intensity** (`src/model/perception.py`). Odour value
+`OV = C_ppb / ODT_ppb`. Default psychophysics is a Hill curve
+`I = 10 * OV^0.5 / (OV^0.5 + 100^0.5)` (bounded 0-10, ~0.9 at threshold,
+half-max at OV = 100). A Stevens power law (`I = OV^0.5` above threshold) is
+available with `--psychophysics stevens`. Solvents (no threshold) give 0.
+
+**(d) Notes.** Each ingredient has 2-4 ordered descriptors; its intensity is
+split over them with rank weights 1, 0.6, 0.4, 0.25 (normalised) and summed
+per descriptor. Ingredients are classed top / heart / base by time to 50 %
+mass evaporated (<= 0.5 h, <= 6 h, > 6 h).
+
+**Uncertainty.** Vapour pressures and odour thresholds are sampled 200 times
+from a triangular distribution in log10 space over the curated low / central /
+high values. Lines are the central run; bands are 5-95 % percentiles.
+
+## Data provenance
+
+`data/curated/ingredients_curated.csv` holds one row per ingredient with
+identity (CAS, PubChem CID, SMILES, MW - retrieved from PubChem on 2026-12-18),
+vapour pressure at 25 C (Pa), odour detection threshold in air (ppb v/v), and
+ordered descriptors. **Every value has its own source and confidence column**
+(high / medium / low / guess). Identities are mostly high confidence; most
+vapour pressures are medium/low (recalled literature or order-of-magnitude
+estimates, not re-verified); most odour thresholds are **guesses**. The ranges
+are wide on purpose, and the bands in the plots show what that costs.
+
+Identity decisions worth reviewing:
+- `AUBEPINE PARA CRESOL` -> p-anisaldehyde (Aubepine is the anisaldehyde trade
+  name; "para cresol" read as the production route). If it is actually
+  p-cresyl methyl ether, it becomes a much more volatile top note.
+- `PEACH PURE` is a blend; modelled by gamma-undecalactone as a stand-in.
+- `FIXOLIDE` -> tonalide (AHTN). `DPG` -> 1,1'-oxydi-2-propanol (CID 8087).
+  The CAS 25265-71-8 PubChem record (CID 134692469) is a two-isomer record
+  with MW 268 and must not be used for mole fractions.
+- `DPG` is a solvent: no odour, but it takes ~46 % of the moles in
+  Mixture 2, dilutes every odorant and evaporates (t50 ~3 h), which
+  *raises* the odorants' headspace as it leaves.
+
+Identity resolution now also tries an alias table
+(`PUBCHEM_SEARCH_ALIASES` in `src/resolution.py`) when the exact name fails,
+and requests PubChem's current SMILES property names
+(`ConnectivitySMILES`, `SMILES`).
+
+## Limitations (what v0.1 does not do)
+
+- Ideal solution: no activity coefficients (UNIFAC would be the next step;
+  polar solvent DPG with hydrophobic musks is far from ideal).
+- One mass-transfer coefficient, constant 25 C, no skin absorption, no
+  substrate retention, no Psat(T) correction for skin temperature.
+- Each ingredient is perceived independently: no masking, synergy,
+  adaptation or mixture suppression. Summing descriptors favours notes that
+  many ingredients share (e.g. "floral" in Mixture 1).
+- Odour thresholds vary by orders of magnitude across methods and people;
+  specific anosmias (e.g. musks, Ambroxan) are common.
+- Blends (Peach Pure) are represented by one component.
+- No calibration against sensory panel or GC headspace data yet; that is
+  the obvious validation step.

@@ -147,6 +147,63 @@ def cmd_enrich(args):
 
 
 # ---------------------------------------------------------------------
+# Forecast (evaporation -> headspace -> intensity -> notes)
+# ---------------------------------------------------------------------
+
+def cmd_forecast(args):
+    from pathlib import Path
+
+    from .model.config import ModelConfig
+    from .model.forecast import (
+        ingredient_summary,
+        load_curated,
+        notes_summary,
+        notes_table,
+        run_mixture,
+        timeseries_table,
+    )
+    from .model.plots import plot_headspace, plot_intensity, plot_notes
+
+    out_dir = Path(args.output)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cfg = ModelConfig(n_monte_carlo=args.n_mc, psychophysics=args.psychophysics)
+    curated = load_curated(args.curated)
+    formulas = load_formulas(args.input)
+
+    series, notes, summaries, note_sums = [], [], [], []
+    for mixture_id, group in formulas.groupby("mixture_id", sort=True):
+        res = run_mixture(
+            mixture_id,
+            group["ingredient_normalized"].tolist(),
+            group["weight_pct"].to_numpy(),
+            curated,
+            cfg,
+        )
+        slug = str(mixture_id).lower().replace(" ", "_")
+        plot_headspace(res, out_dir / f"{slug}_headspace.png")
+        plot_intensity(res, out_dir / f"{slug}_intensity.png")
+        plot_notes(res, out_dir / f"{slug}_notes.png")
+        series.append(timeseries_table(res))
+        notes.append(notes_table(res))
+        summaries.append(ingredient_summary(res))
+        note_sums.append(notes_summary(res))
+
+    pd.concat(series).to_csv(out_dir / "forecast_timeseries.csv", index=False)
+    pd.concat(notes).to_csv(out_dir / "forecast_notes.csv", index=False)
+    summary = pd.concat(summaries)
+    summary.to_csv(out_dir / "forecast_ingredient_summary.csv", index=False)
+    ns = pd.concat(note_sums)
+    ns.to_csv(out_dir / "forecast_notes_summary.csv", index=False)
+
+    pd.set_option("display.width", 200)
+    print(summary[["mixture_id", "ingredient", "initial_mole_fraction", "t50_mass_h",
+                   "note_class", "initial_odour_value", "last_perceived_h"]].round(3).to_string(index=False))
+    print()
+    print(ns.round(2).to_string(index=False))
+    print(f"\nOutputs written to {out_dir}")
+
+
+# ---------------------------------------------------------------------
 # CLI setup
 # ---------------------------------------------------------------------
 
@@ -200,6 +257,26 @@ def main():
     )
 
     enrich_parser.set_defaults(func=cmd_enrich)
+
+    # Forecast command
+    forecast_parser = subparsers.add_parser(
+        "forecast",
+        help="Run the temporal odour forecast for every mixture.",
+    )
+    forecast_parser.add_argument(
+        "--input",
+        default=str(config.RAW_DIR / "Lead DS - Technical Case Study - Data.xlsx"),
+        help="Path to the formulation Excel workbook.",
+    )
+    forecast_parser.add_argument(
+        "--curated",
+        default=str(config.DATA_DIR / "curated" / "ingredients_curated.csv"),
+        help="Curated ingredient property table.",
+    )
+    forecast_parser.add_argument("--output", default=str(config.PROJECT_ROOT / "outputs"))
+    forecast_parser.add_argument("--n-mc", type=int, default=200, help="Monte Carlo samples.")
+    forecast_parser.add_argument("--psychophysics", choices=["hill", "stevens"], default="hill")
+    forecast_parser.set_defaults(func=cmd_forecast)
 
     args = parser.parse_args()
 

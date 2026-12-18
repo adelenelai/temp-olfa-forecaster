@@ -40,8 +40,10 @@ class PubChemClient:
 
     def get_properties(self, cid: int) -> dict[str, Any] | None:
         props = (
+            # PubChem renamed CanonicalSMILES/IsomericSMILES to
+            # ConnectivitySMILES/SMILES; the old names now return nothing.
             "MolecularFormula,MolecularWeight,IUPACName,"
-            "CanonicalSMILES,IsomericSMILES"
+            "ConnectivitySMILES,SMILES"
         )
         result = self._get_json(
             f"compound/cid/{int(cid)}/property/{props}/JSON"
