@@ -21,8 +21,10 @@ def _time_axis(ax):
 
 
 def _colors(n):
+    # tab20 without its two greys (indices 14, 15): grey is reserved for "nothing perceived"
     cmap = plt.get_cmap("tab20")
-    return [cmap(i % 20) for i in range(n)]
+    idx = [i for i in range(20) if i not in (14, 15)]
+    return [cmap(idx[i % len(idx)]) for i in range(n)]
 
 
 def plot_headspace(res: ForecastResult, path: Path) -> None:
@@ -67,7 +69,8 @@ def plot_notes(res: ForecastResult, path: Path, top_n: int = 6) -> None:
     t = res.times_s[1:]
     c = res.notes[0, 1:, :]
     order_all = np.argsort(-c.max(axis=0))
-    order = order_all[:top_n]
+    in_ribbon = {lab for rank in (0, 1) for _, _, lab in dominant_note_segments(res, rank=rank)}
+    order = [d for i, d in enumerate(order_all) if i < top_n or res.vocab[d] in in_ribbon]
     colour = {res.vocab[d]: col for d, col in zip(order_all, _colors(len(order_all)))}
     colour["none perceived"] = (0.88, 0.88, 0.88, 1)
 

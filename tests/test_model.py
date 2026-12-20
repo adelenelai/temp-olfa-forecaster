@@ -155,3 +155,11 @@ def test_dose_response_points_lie_on_curve_and_skip_solvent():
     assert list(pts["ingredient"]) == ["LIMONENE", "HEDIONE"]  # DPG (solvent) excluded
     assert np.allclose(pts["intensity"], intensity(pts["odour_value"].to_numpy(), FAST))
     assert (pts["odour_value_p05"] <= pts["odour_value_p95"]).all()
+
+
+def test_note_colours_never_grey():
+    """Grey is reserved for 'nothing perceived' in the dominant-note ribbon."""
+    from src.model.plots import _colors
+
+    for r, g, b, _ in _colors(18):
+        assert not (abs(r - g) < 0.05 and abs(g - b) < 0.05)

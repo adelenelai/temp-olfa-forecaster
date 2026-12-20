@@ -29,9 +29,11 @@ TICKS = [60, 600, 3600, 6 * 3600, 24 * 3600, 48 * 3600]
 TICK_TEXT = ["1 min", "10 min", "1 h", "6 h", "24 h", "48 h"]
 CONF_COLOUR = {"high": "#c8e6c9", "medium": "#fff59d", "low": "#ffcc80", "guess": "#ef9a9a"}
 CLASS_COLOUR = {"top": "#4fc3f7", "heart": "#f06292", "base": "#8d6e63", "solvent": "#bdbdbd"}
+# Distinct colours, none of them grey: grey is reserved for "nothing perceived".
 PALETTE = [
     "#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b",
-    "#e377c2", "#7f7f7f", "#bcbd22", "#17becf", "#393b79", "#637939",
+    "#e377c2", "#bcbd22", "#17becf", "#393b79", "#637939", "#ad494a",
+    "#e7ba52", "#7b4173", "#3182bd", "#31a354", "#fd8d3c", "#843c39",
 ]
 
 st.set_page_config(page_title="Temporal Olfactory Forecaster", layout="wide")
@@ -206,9 +208,12 @@ with tab_notes:
     st.subheader("Which notes a person smells, and when")
 
     # (1)-(3) one linked figure: dominant-note ribbon (top) + note curves (bottom), shared time axis
-    n_top = st.slider("Number of notes to show", 2, min(12, len(order)), min(5, len(order)), key="n_top_notes")
+    n_top = st.slider("Number of notes to show", 2, min(12, len(order)), min(5, len(order)), key="n_top_notes",
+                      help="Strongest notes by peak intensity. Notes that appear in the dominant-note bars are always shown.")
     c_all, lo_all, _, hi_all = _bands(res.notes, res.cfg)
-    sel = order[:n_top]
+    # always include every note that appears in the dominant-note bars, plus the top-N by peak intensity
+    in_ribbon = {lab for rank in (0, 1) for _, _, lab in dominant_note_segments(res, rank=rank)}
+    sel = [d for i, d in enumerate(order) if i < n_top or res.vocab[d] in in_ribbon]
     oc, olo, _, ohi = _bands(overall_intensity(res)[..., None], res.cfg)
 
     def fmt_time(s):
