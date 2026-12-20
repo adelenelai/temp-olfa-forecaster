@@ -39,8 +39,7 @@ pip install -r requirements.txt
 ### 1. Ingest the supplied workbook
 
 ```bash
-python -m src.cli ingest \
-  --input "data/raw/Lead DS - Technical Case Study - Data.xlsx"
+python -m src.cli ingest          # --input defaults to the case-study workbook in data/raw
 ```
 
 Outputs:
@@ -60,14 +59,55 @@ Outputs:
 - `data/candidates/pubchem_candidates.csv`
 - `data/candidates/pubchem_search_log.csv`
 
-The resolver uses exact ingredient strings as search terms. Candidate results
-must be reviewed; an API match is not proof that a commercial ingredient has
-that composition.
+Resolution is rules-based, with no AI involved. For each BOM name, PubChem is searched along
+these routes in order, stopping at the first that returns a CID. The route and
+search term are logged per ingredient (`pubchem_route`, `search_route`).
+1. `exact`: the name as written.
+2. `cleaned`: grade words (`GRADE_WORDS` in `src/config.py`: SYNTHETIC,
+   EXTRA, PURE, NATURAL, FCC, ...) removed and spacing normalised, e.g.
+   "LINALOOL SYNTHETIC" becomes "linalool".
+3. `alias_cas`, then `alias_name`: the hand-written trade-name table
+   `data/reference/aliases.csv` (trade_name, search_name, cas, kind, note,
+   source). A row of kind `blend` (Peach Pure) means there is no single identity:
+   PubChem is skipped and Scento is searched instead.
+
+On the case-study BOM, 16 of 17 resolve: 12 by exact name, 2 by cleaned name
+(Linalool Synthetic, Benzyl Acetate Extra) and 2 by alias CAS (Aubepine, DPG).
+Peach Pure is a blend.
+
+Candidate results must be reviewed. An API match is not proof that a commercial
+ingredient has that composition.
+
+*Future extension:* AI-assisted resolution through the Anthropic API for
+names that no rule resolves. A commented placeholder in
+`search_pubchem_material` (`src/resolution.py`) describes the design:
+- the model proposes a name or CAS, single molecule or blend, alternatives and a confidence;
+- every proposal is checked against PubChem;
+- survivors are written as `ai_suggested`, never `verified`;
+- prompts and responses are logged and cached.
 
 PubChem PUG REST documentation:
 https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest
 
 ### 3. Review candidate identities
+
+Optional shortcut: pre-fill the sign-off sheet from the curated table, which
+was built with AI help (Claude):
+
+```bash
+python -m src.cli prefill-identities
+```
+
+This writes the CID, CAS, name and SMILES into `identity_overrides.csv` with
+`match_status = ai_suggested` and `reviewed_by = AI-assisted curation
+(Claude)`, plus an `ai_check` column:
+- "agrees with PubChem candidate";
+- "DISAGREES with PubChem candidate: ...";
+- "doubtful: ...", for blends, isomer mixtures, assumptions, or identities not marked high confidence.
+
+Rows you have already marked `verified` are never changed, and `ingest`
+keeps all review columns when it re-runs. `enrich` ignores `ai_suggested`
+rows. A person must change them to `verified`.
 
 Open `data/candidates/pubchem_candidates.csv`. For each ingredient, inspect:
 - candidate CID,

@@ -1,0 +1,18 @@
+trade_name,search_name,cas,kind,note,source
+ALLYL CYCLOHEXYL PROPIONATE,allyl 3-cyclohexylpropanoate,2705-87-5,compound,,curated table (PubChem CID 17617)
+AMBROXAN,ambroxide,6790-58-5,compound,Ambroxan = trade name for (-)-ambroxide,curated table (PubChem CID 10857465)
+AUBEPINE PARA CRESOL,4-methoxybenzaldehyde,123-11-5,compound,ASSUMPTION: Aubepine = p-anisaldehyde; 'para cresol' read as production route. Alternative p-cresyl methyl ether (CAS 104-93-8),curated table; PROVENANCE.md
+BENZYL ACETATE EXTRA,benzyl acetate,140-11-4,compound,'extra' = grade word,curated table (PubChem CID 8785)
+BENZYL BENZOATE,benzyl benzoate,120-51-4,compound,,curated table (PubChem CID 2345)
+DIMETHYL BENZYL CARBINYL ACETATE,"2-methyl-1-phenylpropan-2-yl acetate",151-05-3,compound,DMBCA,curated table (PubChem CID 9024)
+DIPENTENE,limonene,138-86-3,compound,dipentene = racemic limonene,curated table (PubChem CID 22311)
+DPG,dipropylene glycol,25265-71-8,isomer_mixture,Commercial DPG is an isomer mixture; modelled as 1;1'-oxydi-2-propanol (CID 8087),curated table; PROVENANCE.md
+ETHYL MALTOL,ethyl maltol,4940-11-8,compound,,curated table (PubChem CID 21059)
+EVERNYL,methyl atrarate,4707-47-5,compound,Evernyl = methyl 2;4-dihydroxy-3;6-dimethylbenzoate (veramoss),curated table (PubChem CID 78435)
+FIXOLIDE,tonalide,21145-77-7,compound,Fixolide = Givaudan trade name for tonalide (AHTN); commercial grade may contain other isomers,curated table (PubChem CID 89440)
+HEDIONE,methyl dihydrojasmonate,24851-98-7,isomer_mixture,cis/trans isomer mixture; grade (standard vs Hedione HC = high-cis) not stated in the BOM,curated table (PubChem CID 102861)
+HEXYL SALICYLATE,hexyl salicylate,6259-76-3,compound,,curated table (PubChem CID 22629)
+LIMONENE,(R)-(+)-limonene,5989-27-5,compound,Modelled as the (R)-(+) enantiomer (natural citrus limonene); a plain name search returns unspecified limonene,curated table (PubChem CID 440917)
+LINALOOL SYNTHETIC,linalool,78-70-6,compound,'synthetic' = grade word; racemate,curated table (PubChem CID 6549)
+PEACH PURE,,,blend,Commercial blend with no single identity; modelled as gamma-undecalactone (CAS 104-67-6) pending supplier composition,curated table; PROVENANCE.md
+SAFRANAL,safranal,116-26-7,compound,,curated table (PubChem CID 61041)

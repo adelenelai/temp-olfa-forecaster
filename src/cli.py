@@ -147,6 +147,22 @@ def cmd_enrich(args):
 
 
 # ---------------------------------------------------------------------
+# Pre-fill identity sign-off sheet (AI-assisted suggestions)
+# ---------------------------------------------------------------------
+
+def cmd_prefill_identities(args):
+    from .prefill import run_prefill
+    from .resolution import load_aliases
+
+    out = run_prefill(config.OVERRIDES_FILE, config.CURATED_FILE, config.CANDIDATES_FILE, load_aliases())
+    pd.set_option("display.width", 200)
+    pd.set_option("display.max_colwidth", 90)
+    print(out[["ingredient_raw", "pubchem_cid", "match_status", "ai_check"]].to_string(index=False))
+    print(f"\nWritten: {config.OVERRIDES_FILE}")
+    print('Review each row; set match_status to "verified" (and reviewed_by to your name) to accept it.')
+
+
+# ---------------------------------------------------------------------
 # Forecast (evaporation -> headspace -> intensity -> notes)
 # ---------------------------------------------------------------------
 
@@ -230,8 +246,8 @@ def main():
 
     ingest_parser.add_argument(
         "--input",
-        required=True,
-        help="Path to the formulation Excel workbook.",
+        default=str(config.RAW_DIR / "Lead DS - Technical Case Study - Data.xlsx"),
+        help="Path to the formulation Excel workbook (default: the case-study workbook in data/raw).",
     )
 
     ingest_parser.add_argument(
@@ -258,6 +274,14 @@ def main():
     )
 
     enrich_parser.set_defaults(func=cmd_enrich)
+
+    # Prefill identities command
+    prefill_parser = subparsers.add_parser(
+        "prefill-identities",
+        help='Copy curated identities into identity_overrides.csv as "ai_suggested" for sign-off.',
+    )
+
+    prefill_parser.set_defaults(func=cmd_prefill_identities)
 
     # Forecast command
     forecast_parser = subparsers.add_parser(

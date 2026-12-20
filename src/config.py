@@ -17,3 +17,11 @@ ENRICHMENT_LOG_FILE = PROCESSED_DIR / "enrichment_log.csv"
 
 for directory in (RAW_DIR, PROCESSED_DIR, CANDIDATES_DIR):
     directory.mkdir(parents=True, exist_ok=True)
+
+REFERENCE_DIR = DATA_DIR / "reference"
+ALIASES_FILE = REFERENCE_DIR / "aliases.csv"
+CURATED_FILE = DATA_DIR / "curated" / "ingredients_curated.csv"
+
+# Grade / quality words removed from a BOM name before the second PubChem
+# search ("LINALOOL SYNTHETIC" -> "linalool"). Keep this list small.
+GRADE_WORDS = ("SYNTHETIC", "SYNTH", "EXTRA", "PURE", "NATURAL", "NAT", "FCC", "REFINED", "RECTIFIED")

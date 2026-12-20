@@ -3,13 +3,17 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
+from pathlib import Path
 from urllib.parse import quote, urlparse
 
 import pandas as pd
 import requests
 
 from .config import (
+    ALIASES_FILE,
+    GRADE_WORDS,
     REGISTRY_FILE,
     CANDIDATES_FILE,
     CANDIDATES_DIR,
@@ -31,18 +35,50 @@ SCENTO_DELAY = 0.5
 
 PUBCHEM_DELAY = 0.3
 
-# Search aliases for trade names, grade words and abbreviations that an
-# exact-name PubChem search cannot resolve. Used only when the exact name
-# returns nothing; results stay "unreviewed" candidates.
-PUBCHEM_SEARCH_ALIASES = {
-    "LINALOOL SYNTHETIC": "linalool",
-    "BENZYL ACETATE EXTRA": "benzyl acetate",
-    "DPG": "1,1'-oxydi-2-propanol",  # main DPG isomer, CID 8087
-    # Aubepine = trade name for p-anisaldehyde; "para cresol" read as the
-    # p-cresol production route. Judgement call - see curated table.
-    "AUBEPINE PARA CRESOL": "4-methoxybenzaldehyde",
-    "FIXOLIDE": "tonalide",
-}
+# Rules-based identity resolution (no AI). PubChem is searched in this
+# order, stopping at the first route that returns a CID:
+#   1. "exact"     the BOM name as written
+#   2. "cleaned"   grade words (config.GRADE_WORDS) removed, spacing and
+#                  punctuation normalised
+#   3. "alias_cas" / "alias_name"  hand-written trade-name table
+#                  (data/reference/aliases.csv), CAS first
+# An alias row of kind "blend" means there is no single identity: PubChem is
+# not searched and the Scento fallback is used. All results stay
+# "unreviewed" candidates for human sign-off.
+
+
+def clean_name(name: str, grade_words=GRADE_WORDS) -> str:
+    """Lower-case search name with grade words and stray punctuation removed."""
+    text = re.sub(r"[^A-Za-z0-9,'()+\- ]+", " ", str(name)).upper()
+    words = [w for w in text.split() if w not in set(grade_words)]
+    return " ".join(words).lower()
+
+
+def load_aliases(path: str | Path = ALIASES_FILE) -> dict[str, dict]:
+    """trade name (upper case) -> {search_name, cas, kind, note, source}."""
+    path = Path(path)
+    if not path.exists():
+        return {}
+    df = pd.read_csv(path, dtype=str).fillna("")
+    return {
+        row["trade_name"].strip().upper(): {k: row[k].strip() for k in df.columns if k != "trade_name"}
+        for _, row in df.iterrows()
+    }
+
+
+def search_routes(name: str, aliases: dict[str, dict]) -> list[tuple[str, str]]:
+    """Ordered (route, search_term) pairs to try for one BOM name."""
+    routes = [("exact", name)]
+    cleaned = clean_name(name)
+    if cleaned and cleaned != name.strip().lower():
+        routes.append(("cleaned", cleaned))
+    alias = aliases.get(name.strip().upper())
+    if alias:
+        if alias.get("cas"):
+            routes.append(("alias_cas", alias["cas"]))
+        if alias.get("search_name"):
+            routes.append(("alias_name", alias["search_name"]))
+    return routes
 
 
 # ---------------------------------------------------------------------
@@ -252,7 +288,8 @@ def search_scento_material(
 def search_pubchem_material(
     client: PubChemClient,
     ingredient: dict,
-) -> list[dict]:
+    aliases: dict[str, dict] | None = None,
+) -> tuple[list[dict], str, str]:
     """
     Search PubChem and retrieve chemical properties.
 
@@ -262,17 +299,44 @@ def search_pubchem_material(
         get_synonyms(cid)
 
     A CID is retained even if its property lookup fails.
+    Returns (candidates, route, search_term); route is "none" if no route
+    found a CID and "blend_no_single_identity" for alias rows of kind blend.
     """
 
     ingredient_name = ingredient["ingredient_normalized"]
+    aliases = aliases if aliases is not None else {}
+
+    alias = aliases.get(ingredient_name.upper(), {})
+    if alias.get("kind") == "blend":
+        return [], "blend_no_single_identity", ""
 
     # A failure here is a search failure and is handled by the caller.
-    cids = client.search_name(ingredient_name)
-    search_term = ingredient_name
+    cids, route, search_term = [], "none", ""
+    for route_name, term in search_routes(ingredient_name, aliases):
+        cids = client.search_name(term)
+        if cids:
+            route, search_term = route_name, term
+            break
 
-    if not cids and ingredient_name in PUBCHEM_SEARCH_ALIASES:
-        search_term = PUBCHEM_SEARCH_ALIASES[ingredient_name]
-        cids = client.search_name(search_term)
+    # --- PLACEHOLDER: AI-assisted resolution via the Anthropic API (not implemented) ---
+    # Where: here, only when every rules-based route above found no CID.
+    # Input: the raw BOM name plus any near-misses (Scento hits, PubChem
+    #   synonyms of partial matches) so the model reasons from evidence.
+    # Call: the Anthropic Messages API through the `anthropic` Python SDK,
+    #   model id read from config (not hard-coded), API key from the
+    #   ANTHROPIC_API_KEY environment variable. Ask for structured output
+    #   (a tool / JSON schema) with: proposed chemical name, CAS number,
+    #   single molecule vs blend (main components if a blend), alternatives,
+    #   a short reason, and a confidence level.
+    # Verify: look up every proposal in PubChem (CAS / name -> CID) and check
+    #   that the name or a synonym matches; discard anything PubChem cannot
+    #   confirm.
+    # Output: write survivors here as candidates with route="ai", and to
+    #   identity_overrides.csv as match_status="ai_suggested" for human
+    #   sign-off. Never mark anything "verified" automatically.
+    # Provenance: log prompt, response and model id per call, and cache the
+    #   results (keyed on name + model id) so re-runs are reproducible.
+    # --- end placeholder ---
 
     candidates = []
 
@@ -283,6 +347,7 @@ def search_pubchem_material(
             "ingredient_raw": ingredient.get("ingredient_raw"),
             "ingredient_normalized": ingredient_name,
             "candidate_name": search_term,
+            "search_route": route,
             "cid": cid,
             "source": "pubchem",
             "cas_number": None,
@@ -349,7 +414,7 @@ def search_pubchem_material(
 
         candidates.append(candidate)
 
-    return candidates
+    return candidates, route, search_term
 
 
 # ---------------------------------------------------------------------
@@ -386,6 +451,7 @@ def resolve_ingredients(
     )
 
     pubchem_client = PubChemClient()
+    aliases = load_aliases()
 
     scento_session = requests.Session()
     scento_session.headers.update({
@@ -420,15 +486,18 @@ def resolve_ingredients(
 
         pubchem_error = None
         scento_error = None
+        pubchem_route = ""
+        pubchem_term = ""
 
         # -------------------------------------------------------------
         # 1. PubChem primary search
         # -------------------------------------------------------------
 
         try:
-            current_pubchem_candidates = search_pubchem_material(
+            current_pubchem_candidates, pubchem_route, pubchem_term = search_pubchem_material(
                 pubchem_client,
                 ingredient,
+                aliases,
             )
 
             pubchem_candidates.extend(
@@ -498,6 +567,8 @@ def resolve_ingredients(
             "ingredient_raw": ingredient["ingredient_raw"],
             "ingredient_normalized": ingredient_name,
             "pubchem_status": pubchem_status,
+            "pubchem_route": pubchem_route,
+            "pubchem_search_term": pubchem_term,
             "pubchem_candidate_count": len(
                 current_pubchem_candidates
             ),
