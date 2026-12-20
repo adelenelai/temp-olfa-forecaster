@@ -91,24 +91,6 @@ https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest
 
 ### 3. Review candidate identities
 
-Optional shortcut: pre-fill the sign-off sheet from the curated table, which
-was built with AI help (Claude):
-
-```bash
-python -m src.cli prefill-identities
-```
-
-This writes the CID, CAS, name and SMILES into `identity_overrides.csv` with
-`match_status = ai_suggested` and `reviewed_by = AI-assisted curation
-(Claude)`, plus an `ai_check` column:
-- "agrees with PubChem candidate";
-- "DISAGREES with PubChem candidate: ...";
-- "doubtful: ...", for blends, isomer mixtures, assumptions, or identities not marked high confidence.
-
-Rows you have already marked `verified` are never changed, and `ingest`
-keeps all review columns when it re-runs. `enrich` ignores `ai_suggested`
-rows. A person must change them to `verified`.
-
 Open `data/candidates/pubchem_candidates.csv`. For each ingredient, inspect:
 - candidate CID,
 - returned IUPAC name,
@@ -145,6 +127,30 @@ Outputs:
 
 Only rows marked `verified` with a valid CID are queried. Unresolved and mixture
 rows remain in the registry and are listed in the log.
+
+### One-off migration (case study only)
+
+This step is not part of the regular pipeline (ingest → resolve → human review → enrich).
+The model and its hand-curated ingredient table
+(`data/curated/ingredients_curated.csv`, built with AI help from Claude) were
+built before identity sign-off was finished. For the two case-study formulas,
+the sign-off sheet was therefore seeded once from that table:
+
+```bash
+python -m src.cli migrate-curated-identities
+```
+
+It writes the CID, CAS, name and SMILES into `identity_overrides.csv` with
+`match_status = ai_suggested` and `reviewed_by = AI-assisted curation
+(Claude)`, plus an `ai_check` column:
+- "agrees with PubChem candidate";
+- "DISAGREES with PubChem candidate: ...";
+- "doubtful: ...", for blends, isomer mixtures, assumptions, or identities not marked high confidence.
+
+Rows already marked `verified` are never changed. `ingest` keeps all review
+columns when it re-runs, and `enrich` ignores `ai_suggested` rows until a
+person changes them to `verified`. New formulas should not use this command;
+they go through `resolve` and human review.
 
 ### 5. Run tests
 

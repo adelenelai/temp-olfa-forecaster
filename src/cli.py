@@ -147,11 +147,12 @@ def cmd_enrich(args):
 
 
 # ---------------------------------------------------------------------
-# Pre-fill identity sign-off sheet (AI-assisted suggestions)
+# ONE-OFF migration (case study only): seed sign-off sheet from curated table
+# Not part of the regular pipeline; new formulas use resolve + human review.
 # ---------------------------------------------------------------------
 
-def cmd_prefill_identities(args):
-    from .prefill import run_prefill
+def cmd_migrate_curated_identities(args):
+    from .migrate_curated_identities import run_prefill
     from .resolution import load_aliases
 
     out = run_prefill(config.OVERRIDES_FILE, config.CURATED_FILE, config.CANDIDATES_FILE, load_aliases())
@@ -275,13 +276,14 @@ def main():
 
     enrich_parser.set_defaults(func=cmd_enrich)
 
-    # Prefill identities command
-    prefill_parser = subparsers.add_parser(
-        "prefill-identities",
-        help='Copy curated identities into identity_overrides.csv as "ai_suggested" for sign-off.',
+    # ONE-OFF migration command (case study only; not part of the regular pipeline)
+    migrate_parser = subparsers.add_parser(
+        "migrate-curated-identities",
+        help=('ONE-OFF (case study only): seed identity_overrides.csv from the hand-curated table as '
+              '"ai_suggested". Not part of the regular pipeline; new formulas use resolve + review.'),
     )
 
-    prefill_parser.set_defaults(func=cmd_prefill_identities)
+    migrate_parser.set_defaults(func=cmd_migrate_curated_identities)
 
     # Forecast command
     forecast_parser = subparsers.add_parser(

@@ -1,7 +1,7 @@
 import pandas as pd
 
 from src.enrichment import enrich_verified
-from src.prefill import AI_STATUS, prefill_identities
+from src.migrate_curated_identities import AI_STATUS, prefill_identities
 from src.registry import build_registry, create_override_template
 from src.resolution import clean_name, load_aliases, search_routes
 

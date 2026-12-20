@@ -1,4 +1,10 @@
-"""Pre-fill identity_overrides.csv with AI-assisted suggestions for human sign-off.
+"""ONE-OFF MIGRATION (case study only): seed identity_overrides.csv from the curated table.
+
+Not part of the regular pipeline (ingest -> resolve -> human review -> enrich).
+It exists only because the model and its hand-curated ingredient table were
+built before the identity sign-off step was finished, so the two case-study
+formulas are back-filled once. New formulas go through resolve and human
+review instead; this module is not needed for them.
 
 The curated table (data/curated/ingredients_curated.csv) was built with AI help
 (Claude) from PubChem and opened sources. This step copies its identities into
