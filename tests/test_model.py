@@ -119,3 +119,29 @@ def test_run_mixture_end_to_end():
     assert np.isfinite(res.notes).all()
     with pytest.raises(KeyError):
         run_mixture("bad", ["NOT AN INGREDIENT"], [100], cur, FAST)
+
+
+def test_overall_intensity_is_strongest_ingredient():
+    from src.model.forecast import overall_intensity
+
+    res = run_mixture("toy", ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40], load_curated(), FAST)
+    tot = overall_intensity(res)
+    assert tot.shape == res.intensity.shape[:2]
+    assert np.allclose(tot, res.intensity.max(axis=-1))
+    assert (tot <= FAST.intensity_max).all()
+
+
+def test_dominant_note_segments_cover_time_and_follow_central_run():
+    from src.model.forecast import dominant_note_segments
+
+    res = run_mixture("toy", ["LIMONENE", "HEDIONE"], [50, 50], load_curated(), FAST)
+    segs = dominant_note_segments(res)
+    t = res.times_s[1:]
+    assert np.isclose(segs[0][0], t[0]) and np.isclose(segs[-1][1], t[-1])
+    for (a0, a1, _), (b0, _, _) in zip(segs, segs[1:]):
+        assert np.isclose(a1, b0) and a0 < a1
+    assert all(a[2] != b[2] for a, b in zip(segs, segs[1:]))  # merged runs
+    # at the first time point the label is the strongest note of the central run
+    assert segs[0][2] == res.vocab[int(np.argmax(res.notes[0, 1]))]
+    segs2 = dominant_note_segments(res, rank=1)
+    assert segs2[0][2] != segs[0][2]

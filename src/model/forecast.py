@@ -213,3 +213,44 @@ def notes_summary(res: ForecastResult, top_n: int = 3) -> pd.DataFrame:
                 "intensity_p05": lo[j, d], "intensity_p95": hi[j, d],
             })
     return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
+# Main-view summaries: overall strength and dominant notes
+# ---------------------------------------------------------------------------
+
+def overall_intensity(res: ForecastResult) -> np.ndarray:
+    """Overall perceived strength per run and time, shape (S, T).
+
+    Defined as the intensity of the strongest single ingredient (max rule).
+    Mixture perception is usually hypo-additive - a blend smells weaker than
+    the sum of its parts and close to its strongest component - so the max is
+    the simplest defensible choice; the sum would overstate it.
+    """
+    return res.intensity.max(axis=-1)
+
+
+def dominant_note_segments(
+    res: ForecastResult,
+    rank: int = 0,
+    min_intensity: float = 0.5,
+) -> list[tuple[float, float, str]]:
+    """Runs of constant rank-th strongest note in the central run.
+
+    Returns (t_start_s, t_end_s, descriptor) for the output grid excluding t=0.
+    Segment edges sit at geometric midpoints between grid times. Where that
+    note's intensity is below `min_intensity`, the label is "none perceived".
+    """
+    t = res.times_s[1:]
+    notes = res.notes[0, 1:, :]
+    order = np.argsort(-notes, axis=1)[:, rank]
+    strength = notes[np.arange(len(t)), order]
+    labels = [res.vocab[d] if s >= min_intensity else "none perceived" for d, s in zip(order, strength)]
+    edges = np.concatenate(([t[0]], np.sqrt(t[:-1] * t[1:]), [t[-1]]))
+    segments: list[tuple[float, float, str]] = []
+    for j, lab in enumerate(labels):
+        if segments and segments[-1][2] == lab:
+            segments[-1] = (segments[-1][0], float(edges[j + 1]), lab)
+        else:
+            segments.append((float(edges[j]), float(edges[j + 1]), lab))
+    return segments

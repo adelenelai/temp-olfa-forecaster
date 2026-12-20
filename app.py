@@ -14,7 +14,9 @@ from src.ingestion import load_formulas
 from src.model.config import ModelConfig
 from src.model.forecast import (
     _bands,
+    dominant_note_segments,
     ingredient_summary,
+    overall_intensity,
     load_curated,
     run_mixture,
 )
@@ -154,8 +156,13 @@ names = res.ingredients
 # ---------------------------------------------------------------------------
 # Tabs
 # ---------------------------------------------------------------------------
-tab_int, tab_notes, tab_time, tab_hs, tab_data = st.tabs(
-    ["Perceived intensity", "Notes over time", "Top / heart / base", "Headspace", "Data quality"])
+tab_notes, tab_hs, tab_int, tab_time, tab_data = st.tabs([
+    "Forecast: dominant notes over time",
+    "How it gets there ① Headspace",
+    "How it gets there ② Perceived intensity",
+    "Top / heart / base",
+    "How much to trust it: data quality",
+])
 
 with tab_int:
     c, lo, _, hi = _bands(res.intensity, res.cfg)
@@ -164,34 +171,85 @@ with tab_int:
                       title="Perceived intensity per ingredient (0-10)")
     fig.update_yaxes(title="intensity", range=[0, res.cfg.intensity_max if psycho == "hill" else None])
     st.plotly_chart(fig, width="stretch")
-    st.caption("Each ingredient is rated as if smelled alone: no masking or synergy between ingredients.")
+    st.caption("Step 2 (psychophysics): headspace ÷ odour threshold = odour value, passed through the "
+               "non-linear dose-response curve. Each ingredient is rated as if smelled alone: no masking "
+               "or synergy between ingredients.")
 
 with tab_notes:
     c_notes = res.notes[0, 1:, :]
-    tot = c_notes.sum(axis=1, keepdims=True)
-    share = np.divide(c_notes, tot, out=np.zeros_like(c_notes), where=tot > 0)
     order = np.argsort(-c_notes.max(axis=0))
-    col1, col2 = st.columns(2)
-    with col1:
-        fig = go.Figure()
-        for j, d in enumerate(order):
-            fig.add_trace(go.Scatter(x=t, y=share[:, d], name=res.vocab[d], stackgroup="one",
-                                     line=dict(width=0.5, color=PALETTE[j % len(PALETTE)])))
-        fig.update_yaxes(title="share of note profile", range=[0, 1])
-        st.plotly_chart(time_axis(fig, "Note profile (share)"), width="stretch")
-    with col2:
-        idx = np.unique(np.geomspace(1, len(t) - 1, 60).astype(int))
-        fig = go.Figure(go.Heatmap(z=c_notes[idx][:, order].T, x=t[idx], y=[res.vocab[d] for d in order],
-                                   colorscale="Magma", colorbar=dict(title="intensity")))
-        st.plotly_chart(time_axis(fig, "Note intensity heat map"), width="stretch")
+    note_colour = {res.vocab[d]: PALETTE[j % len(PALETTE)] for j, d in enumerate(order)}
+    note_colour["none perceived"] = "#e0e0e0"
+
+    st.subheader("Which notes a person smells, and when")
+
+    # (1) dominant-note ribbon
+    fig = go.Figure()
+    shown = set()
+    for row, rank in (("Strongest note", 0), ("2nd strongest", 1)):
+        for t0, t1, lab in dominant_note_segments(res, rank=rank):
+            wide = np.log10(t1 / t0) > 0.35
+            fig.add_trace(go.Bar(
+                y=[row], x=[t1 - t0], base=[t0], orientation="h", name=lab, legendgroup=lab,
+                showlegend=lab not in shown, marker_color=note_colour.get(lab, "#999"),
+                text=lab if wide else "", textposition="inside", insidetextanchor="middle",
+                hovertemplate=f"{lab}<br>%{{base:.0f}} s → %{{x:.0f}} s<extra></extra>"))
+            shown.add(lab)
+    fig.update_layout(barmode="overlay", height=230, bargap=0.25)
+    time_axis(fig, "Dominant notes over time")
+    fig.update_layout(height=230, showlegend=False)
+    fig.update_yaxes(autorange="reversed")
+    st.plotly_chart(fig, width="stretch")
+    st.caption("The note with the highest predicted intensity at each moment (top row) and the runner-up "
+               "(bottom row). Grey = nothing above intensity 0.5.")
+
+    # (2) + (3) note curves with bands and overall strength
+    n_top = st.slider("Number of notes to show", 2, min(12, len(order)), min(5, len(order)), key="n_top_notes")
+    c_all, lo_all, _, hi_all = _bands(res.notes, res.cfg)
+    sel = order[:n_top]
+    fig = band_figure(t, c_all[1:, sel], lo_all[1:, sel], hi_all[1:, sel], [res.vocab[d] for d in sel],
+                      [note_colour[res.vocab[d]] for d in sel], title="Note intensity over time")
+    oc, olo, _, ohi = _bands(overall_intensity(res)[..., None], res.cfg)
+    fig.add_trace(go.Scatter(x=np.r_[t, t[::-1]], y=np.r_[ohi[1:, 0], olo[::-1][:-1, 0]], fill="toself",
+                             fillcolor="black", opacity=0.08, line=dict(width=0), hoverinfo="skip", showlegend=False))
+    fig.add_trace(go.Scatter(x=t, y=oc[1:, 0], name="Overall strength", line=dict(color="black", dash="dash", width=2.5)))
+    fig.update_yaxes(title="intensity (notes = sum over ingredients)", rangemode="tozero")
+    st.plotly_chart(fig, width="stretch")
+    st.caption("Coloured lines: each note's intensity (sum of its ingredients' intensities, split by their "
+               "descriptors); bands = 5-95 % over the uncertain vapour pressures and thresholds. "
+               "Dashed black: overall strength = the strongest single ingredient (blends smell close to "
+               "their strongest component, not the sum), so you can see the fragrance fade.")
+
     times = res.cfg.summary_times_s
     rows = []
     for tt in times:
         j = int(np.argmin(np.abs(res.times_s - tt)))
         top = np.argsort(-res.notes[0, j])[:3]
         rows.append({"time": TICK_TEXT[TICKS.index(tt)] if tt in TICKS else f"{tt / 60:.0f} min",
+                     "overall strength": round(float(overall_intensity(res)[0, j]), 1),
                      **{f"#{r + 1}": f"{res.vocab[d]} ({res.notes[0, j, d]:.1f})" for r, d in enumerate(top)}})
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+
+    # (4) share + heat map, secondary
+    with st.expander("More views: note profile share and heat map"):
+        tot = c_notes.sum(axis=1, keepdims=True)
+        share = np.divide(c_notes, tot, out=np.zeros_like(c_notes), where=tot > 0)
+        col1, col2 = st.columns(2)
+        with col1:
+            fig = go.Figure()
+            for d in order:
+                fig.add_trace(go.Scatter(x=t, y=share[:, d], name=res.vocab[d], stackgroup="one",
+                                         line=dict(width=0.5, color=note_colour[res.vocab[d]])))
+            fig.update_yaxes(title="share of note profile", range=[0, 1])
+            st.plotly_chart(time_axis(fig, "Note profile (share)"), width="stretch")
+        with col2:
+            idx = np.unique(np.geomspace(1, len(t) - 1, 60).astype(int))
+            fig = go.Figure(go.Heatmap(z=c_notes[idx][:, order].T, x=t[idx], y=[res.vocab[d] for d in order],
+                                       colorscale="Magma", colorbar=dict(title="intensity")))
+            st.plotly_chart(time_axis(fig, "Note intensity heat map"), width="stretch")
+        st.caption("The share chart always adds up to 100 %, so it shows the make-up of the scent but hides "
+                   "fading: a faint smell at 24 h looks as full as a strong one at 1 minute. The heat map "
+                   "keeps absolute intensity.")
 
 with tab_time:
     s = summary.copy()
@@ -222,7 +280,7 @@ with tab_hs:
     fig = band_figure(t, c[1:], lo[1:], hi[1:], names, PALETTE, ylog=True, title="Headspace above the film (ppb v/v)")
     fig.update_yaxes(title="ppb", range=[-4, 6])
     st.plotly_chart(fig, width="stretch")
-    st.caption("Raoult's law, activity coefficients = 1. The solvent (DPG) dilutes everything and, as it "
+    st.caption("Step 1 (physics): Raoult's law, activity coefficients = 1. The solvent (DPG) dilutes everything and, as it "
                "evaporates, raises the other ingredients' headspace.")
 
 with tab_data:

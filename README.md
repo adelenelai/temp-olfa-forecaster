@@ -232,10 +232,24 @@ headspace reaching the nose, Hill/Stevens dose-response, number of Monte
 Carlo draws (default 50 for speed). An expander lets you override any
 ingredient's vapour pressure or odour threshold (its range scales with it).
 
-Tabs: perceived intensity per ingredient with 5-95 % bands; notes over time
-(stacked share + heat map + top-3 table); top/heart/base timeline (bar =
-time perceived, tick = 50 % evaporated); headspace; data quality (value,
-range, source, confidence and verified flag per ingredient, colour-coded).
+The first tab is the deliverable, **"Forecast: dominant notes over time"**:
+1. a dominant-note ribbon (strongest and 2nd-strongest note at each moment;
+   grey = nothing above intensity 0.5);
+2. note-intensity curves for the top N notes (slider, default 5) with 5-95 %
+   Monte Carlo bands;
+3. a dashed **overall strength** line = intensity of the strongest single
+   ingredient. Blends are hypo-additive (they smell close to their strongest
+   component, not the sum), so the max is the simplest defensible rule; it
+   makes the fading of the whole fragrance visible;
+4. a top-3 table at 1 min, 15 min, 1 h, 6 h, 24 h; the note-profile share
+   chart and heat map sit in an expander (the share chart always sums to
+   100 %, so it hides fading).
+
+The other tabs explain and qualify it: "How it gets there ① Headspace"
+(physics), "② Perceived intensity" (dose-response), "Top / heart / base"
+(perfumer summary, based on mass evaporated) and "How much to trust it:
+data quality" (value, range, source, confidence, verified flag).
+The static `outputs/*_notes.png` follow the same layout.
 
 ## The four steps
 
