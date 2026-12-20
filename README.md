@@ -239,9 +239,11 @@ for sensitivity checks via `python -m src.cli forecast --psychophysics stevens`.
 
 The first tab is the deliverable, **"Forecast: dominant notes over time"**:
 1. a dominant-note ribbon (strongest and 2nd-strongest note at each moment;
-   grey = nothing above intensity 0.5);
+   grey = nothing above intensity 0.5) stacked on the same time axis as
 2. note-intensity curves for the top N notes (slider, default 5) with 5-95 %
-   Monte Carlo bands;
+   Monte Carlo bands. Both are one linked figure: hovering anywhere draws a
+   vertical line through both panels and lists the time, the strongest and
+   runner-up note and every note's intensity at that moment;
 3. a dashed **overall strength** line = intensity of the strongest single
    ingredient. Blends are hypo-additive (they smell close to their strongest
    component, not the sum), so the max is the simplest defensible rule; it

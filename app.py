@@ -205,42 +205,67 @@ with tab_notes:
 
     st.subheader("Which notes a person smells, and when")
 
-    # (1) dominant-note ribbon
-    fig = go.Figure()
-    shown = set()
-    for row, rank in (("Strongest note", 0), ("2nd strongest", 1)):
-        for t0, t1, lab in dominant_note_segments(res, rank=rank):
-            wide = np.log10(t1 / t0) > 0.35
-            fig.add_trace(go.Bar(
-                y=[row], x=[t1 - t0], base=[t0], orientation="h", name=lab, legendgroup=lab,
-                showlegend=lab not in shown, marker_color=note_colour.get(lab, "#999"),
-                text=lab if wide else "", textposition="inside", insidetextanchor="middle",
-                hovertemplate=f"{lab}<br>%{{base:.0f}} s → %{{x:.0f}} s<extra></extra>"))
-            shown.add(lab)
-    fig.update_layout(barmode="overlay", height=230, bargap=0.25)
-    time_axis(fig, "Dominant notes over time")
-    fig.update_layout(height=230, showlegend=False)
-    fig.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig, width="stretch")
-    st.caption("The note with the highest predicted intensity at each moment (top row) and the runner-up "
-               "(bottom row). Grey = nothing above intensity 0.5.")
-
-    # (2) + (3) note curves with bands and overall strength
+    # (1)-(3) one linked figure: dominant-note ribbon (top) + note curves (bottom), shared time axis
     n_top = st.slider("Number of notes to show", 2, min(12, len(order)), min(5, len(order)), key="n_top_notes")
     c_all, lo_all, _, hi_all = _bands(res.notes, res.cfg)
     sel = order[:n_top]
-    fig = band_figure(t, c_all[1:, sel], lo_all[1:, sel], hi_all[1:, sel], [res.vocab[d] for d in sel],
-                      [note_colour[res.vocab[d]] for d in sel], title="Note intensity over time")
     oc, olo, _, ohi = _bands(overall_intensity(res)[..., None], res.cfg)
-    fig.add_trace(go.Scatter(x=np.r_[t, t[::-1]], y=np.r_[ohi[1:, 0], olo[::-1][:-1, 0]], fill="toself",
+
+    def fmt_time(s):
+        return f"{s:.0f} s" if s < 60 else (f"{s / 60:.1f} min" if s < 3600 else f"{s / 3600:.1f} h")
+
+    fig = go.Figure()
+    # ribbon: one filled rectangle per run of constant note, on the upper axis (y2)
+    for row_y, rank in ((1, 0), (0, 1)):
+        for t0, t1, lab in dominant_note_segments(res, rank=rank):
+            fig.add_trace(go.Scatter(
+                x=[t0, t1, t1, t0, t0], y=[row_y - 0.4, row_y - 0.4, row_y + 0.4, row_y + 0.4, row_y - 0.4],
+                fill="toself", mode="lines", line=dict(width=0), fillcolor=note_colour.get(lab, "#999"),
+                hoverinfo="skip", showlegend=False, yaxis="y2"))
+            if np.log10(t1 / t0) > 0.35:
+                fig.add_trace(go.Scatter(x=[np.sqrt(t0 * t1)], y=[row_y], mode="text", text=[lab],
+                                         textfont=dict(color="black", size=12), hoverinfo="skip",
+                                         showlegend=False, yaxis="y2"))
+    # invisible hover carrier for the ribbon: readable time + strongest / runner-up note
+    ranked = np.argsort(-c_notes, axis=1)
+    def lab_at(j, r):
+        d = ranked[j, r]
+        return res.vocab[d] if c_notes[j, d] >= 0.5 else "none perceived"
+    hover_txt = [f"<b>{fmt_time(tt)}</b> · strongest: <b>{lab_at(j, 0)}</b> · 2nd: {lab_at(j, 1)}"
+                 for j, tt in enumerate(t)]
+    fig.add_trace(go.Scatter(x=t, y=np.full(len(t), 0.5), mode="markers", marker=dict(size=1, opacity=0),
+                             text=hover_txt, hovertemplate="%{text}<extra></extra>", showlegend=False,
+                             yaxis="y2", name=""))
+    # note curves with bands (lower axis)
+    for d in sel:
+        name, col = res.vocab[d], note_colour[res.vocab[d]]
+        fig.add_trace(go.Scatter(x=np.r_[t, t[::-1]], y=np.r_[hi_all[1:, d], lo_all[1:, d][::-1]], fill="toself",
+                                 fillcolor=col, opacity=0.15, line=dict(width=0), hoverinfo="skip",
+                                 showlegend=False, legendgroup=name))
+        fig.add_trace(go.Scatter(x=t, y=c_all[1:, d], name=name, line=dict(color=col, width=2), legendgroup=name,
+                                 hovertemplate=f"{name}: %{{y:.1f}}<extra></extra>"))
+    fig.add_trace(go.Scatter(x=np.r_[t, t[::-1]], y=np.r_[ohi[1:, 0], olo[1:, 0][::-1]], fill="toself",
                              fillcolor="black", opacity=0.08, line=dict(width=0), hoverinfo="skip", showlegend=False))
-    fig.add_trace(go.Scatter(x=t, y=oc[1:, 0], name="Overall strength", line=dict(color="black", dash="dash", width=2.5)))
-    fig.update_yaxes(title="intensity (notes = sum over ingredients)", rangemode="tozero")
+    fig.add_trace(go.Scatter(x=t, y=oc[1:, 0], name="Overall strength",
+                             line=dict(color="black", dash="dash", width=2.5),
+                             hovertemplate="Overall strength: %{y:.1f}<extra></extra>"))
+    time_axis(fig, "Dominant notes (top) and note intensity (bottom) over time")
+    fig.update_layout(
+        height=640, hovermode="x unified", hoversubplots="axis",
+        yaxis=dict(domain=[0, 0.72], title="intensity (notes = sum over ingredients)", rangemode="tozero"),
+        yaxis2=dict(domain=[0.78, 1], range=[-0.6, 1.6], tickvals=[1, 0], ticktext=["Strongest", "2nd"],
+                    showgrid=False, zeroline=False, fixedrange=True),
+        legend=dict(orientation="h", yanchor="top", y=-0.12, x=0),
+    )
+    fig.update_xaxes(showspikes=True, spikemode="across", spikesnap="cursor", spikethickness=1,
+                     spikedash="solid", spikecolor="grey", unifiedhovertitle=dict(text="time after application"))
     st.plotly_chart(fig, width="stretch")
-    st.caption("Coloured lines: each note's intensity (sum of its ingredients' intensities, split by their "
-               "descriptors); bands = 5-95 % over the uncertain vapour pressures and thresholds. "
-               "Dashed black: overall strength = the strongest single ingredient (blends smell close to "
-               "their strongest component, not the sum), so you can see the fragrance fade.")
+    st.caption("Top: the note with the highest predicted intensity at each moment and the runner-up "
+               "(grey = nothing above intensity 0.5). Bottom: each note's intensity (sum of its ingredients' "
+               "intensities, split by their descriptors), bands = 5-95 % over the uncertain vapour pressures "
+               "and thresholds; dashed black = overall strength (the strongest single ingredient), so you can "
+               "see the fragrance fade. Hover anywhere: the vertical line and the box show the same moment in "
+               "both panels.")
 
     times = res.cfg.summary_times_s
     rows = []
