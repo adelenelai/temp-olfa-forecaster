@@ -254,3 +254,28 @@ def dominant_note_segments(
         else:
             segments.append((float(edges[j]), float(edges[j + 1]), lab))
     return segments
+
+
+def dose_response_points(res: ForecastResult, t_s: float) -> pd.DataFrame:
+    """Where each odorant sits on the dose-response curve at time t_s.
+
+    Returns one row per ingredient with a threshold: odour value and intensity
+    of the central run, plus the 5-95 % odour-value range over Monte Carlo
+    draws. Solvents (no threshold) are left out.
+    """
+    j = int(np.argmin(np.abs(res.times_s - t_s)))
+    _, lo, _, hi = _bands(res.ov[:, j, :], res.cfg)
+    rows = []
+    for k, ing in enumerate(res.ingredients):
+        odt = res.curated.loc[ing, "odt_ppb"]
+        if res.curated.loc[ing, "role"] == "solvent" or not np.isfinite(odt):
+            continue
+        rows.append({
+            "ingredient": ing,
+            "time_s": float(res.times_s[j]),
+            "odour_value": float(res.ov[0, j, k]),
+            "odour_value_p05": float(lo[k]),
+            "odour_value_p95": float(hi[k]),
+            "intensity": float(res.intensity[0, j, k]),
+        })
+    return pd.DataFrame(rows)

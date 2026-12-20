@@ -106,3 +106,43 @@ def plot_notes(res: ForecastResult, path: Path, top_n: int = 6) -> None:
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
+
+
+def plot_dose_response(res: ForecastResult, path: Path, t_s: float = 3600.0) -> None:
+    """Dose-response curve (intensity vs odour value) with each odorant placed on it at t_s."""
+    from .forecast import dose_response_points
+    from .perception import intensity
+
+    ov_min, ov_max = 1e-2, 1e6
+    grid = np.geomspace(ov_min, ov_max, 400)
+    pts = dose_response_points(res, t_s)
+    fig, ax = plt.subplots(figsize=(9, 5.5))
+    ax.plot(grid, intensity(grid, res.cfg), color="0.5", lw=3, label=f"{res.cfg.psychophysics} curve")
+    ax.axvline(1, color="0.6", ls=":", label="threshold (OV = 1)")
+    if res.cfg.psychophysics == "hill":
+        ax.axvline(res.cfg.hill_ov50, color="0.6", ls="--", label=f"half of max (OV = {res.cfg.hill_ov50:g})")
+    hidden = []
+    for k, (r, col) in enumerate(zip(pts.itertuples(), _colors(len(pts)))):
+        if r.odour_value < ov_min:
+            hidden.append(r.ingredient.title())
+            continue
+        lo = max(r.odour_value - max(r.odour_value_p05, ov_min), 0)
+        hi = max(r.odour_value_p95 - r.odour_value, 0)
+        ax.errorbar(r.odour_value, r.intensity, xerr=[[lo], [hi]], fmt="o", color=col, ms=7, capsize=3)
+        ax.annotate(r.ingredient.title(), (r.odour_value, r.intensity), fontsize=7, color=col,
+                    fontweight="bold", xytext=(7, 4 if k % 2 == 0 else -11), textcoords="offset points")
+    ax.set_xscale("log")
+    ax.set_xlim(ov_min, ov_max)
+    ax.set_ylim(0, res.cfg.intensity_max + 0.5 if res.cfg.psychophysics == "hill" else None)
+    ax.set_xlabel("odour value OV = headspace ÷ odour threshold")
+    ax.set_ylabel("perceived intensity (0-10)")
+    when = f"{t_s / 3600:g} h" if t_s >= 3600 else f"{t_s / 60:g} min"
+    title = f"{res.mixture_id}: dose-response, ingredients placed at {when} (whiskers = 5-95 % OV)"
+    if hidden:
+        title += f"\nnot shown (OV < 0.01): {', '.join(hidden)}"
+    ax.set_title(title, fontsize=10)
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=8, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)

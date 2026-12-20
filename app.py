@@ -9,12 +9,15 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from src.model.perception import intensity as intensity_curve
+
 from src import config as paths
 from src.ingestion import load_formulas
 from src.model.config import ModelConfig
 from src.model.forecast import (
     _bands,
     dominant_note_segments,
+    dose_response_points,
     ingredient_summary,
     overall_intensity,
     load_curated,
@@ -174,6 +177,53 @@ with tab_int:
     st.caption("Step 2 (psychophysics): headspace ÷ odour threshold = odour value, passed through the "
                "non-linear dose-response curve. Each ingredient is rated as if smelled alone: no masking "
                "or synergy between ingredients.")
+
+    # Dose-response curve with each ingredient placed on it
+    st.subheader("The dose-response curve: odour value → perceived intensity")
+    when = st.select_slider("Place ingredients at time", options=["1 min", "15 min", "1 h", "6 h", "24 h"],
+                            value="1 h", key="dr_time")
+    when_s = {"1 min": 60, "15 min": 900, "1 h": 3600, "6 h": 6 * 3600, "24 h": 24 * 3600}[when]
+    pts = dose_response_points(res, when_s)
+    ov_min, ov_max = 1e-2, 1e6
+    grid = np.geomspace(ov_min, ov_max, 400)
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=grid, y=intensity_curve(grid, res.cfg), name=f"{psycho} curve",
+                             line=dict(color="#9e9e9e", width=3), hoverinfo="skip"))
+    fig.add_vline(x=1, line_dash="dot", line_color="grey", annotation_text="threshold (OV = 1)",
+                  annotation_position="top left")
+    if psycho == "hill":
+        fig.add_vline(x=res.cfg.hill_ov50, line_dash="dash", line_color="grey",
+                      annotation_text=f"half of max (OV = {res.cfg.hill_ov50:g})", annotation_position="bottom right")
+    visible = pts[pts["odour_value"] >= ov_min]
+    hidden = pts[pts["odour_value"] < ov_min]
+    for k, r in enumerate(visible.itertuples()):
+        fig.add_trace(go.Scatter(
+            x=[r.odour_value], y=[r.intensity], mode="markers+text", name=r.ingredient.title(),
+            text=[r.ingredient.title()], textposition="top right" if k % 2 == 0 else "bottom right",
+            textfont=dict(color=PALETTE[k % len(PALETTE)]),
+            marker=dict(size=11, color=PALETTE[k % len(PALETTE)]),
+            error_x=dict(type="data", symmetric=False,
+                         array=[max(r.odour_value_p95 - r.odour_value, 0)],
+                         arrayminus=[max(r.odour_value - max(r.odour_value_p05, ov_min), 0)],
+                         thickness=1.5, width=4),
+            hovertemplate=(f"{r.ingredient.title()}<br>odour value %{{x:.3g}} "
+                           f"(5-95 %: {r.odour_value_p05:.3g}-{r.odour_value_p95:.3g})"
+                           "<br>intensity %{y:.2f}<extra></extra>")))
+    fig.update_xaxes(type="log", range=[np.log10(ov_min), np.log10(ov_max)],
+                     title="odour value OV = headspace concentration ÷ odour threshold (log scale)")
+    fig.update_yaxes(title="perceived intensity (0-10)", range=[0, res.cfg.intensity_max + 0.5]
+                     if psycho == "hill" else None)
+    fig.update_layout(height=520, margin=dict(l=10, r=10, t=30, b=10), showlegend=False)
+    st.plotly_chart(fig, width="stretch")
+    note = ""
+    if len(hidden):
+        note = " Not shown (odour value below 0.01, i.e. evaporated or far below threshold): " + \
+               ", ".join(hidden["ingredient"].str.title()) + "."
+    st.caption("Odour value = how many times the concentration in the air exceeds the smallest amount a person "
+               "can detect (OV = 1 is the threshold). Intensity rises steeply just above threshold and then "
+               "flattens: doubling an already strong smell adds little, because the nose saturates. Whiskers = "
+               "5-95 % odour-value range from the uncertain vapour pressures and thresholds. The solvent (DPG) "
+               "has no odour and is left out." + note)
 
 with tab_notes:
     c_notes = res.notes[0, 1:, :]

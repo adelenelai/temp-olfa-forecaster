@@ -211,6 +211,7 @@ Outputs in `outputs/`:
 |---|---|
 | `test_mixture_N_headspace.png` | headspace ppb per ingredient vs time (5-95 % band) |
 | `test_mixture_N_intensity.png` | perceived intensity per ingredient vs time (5-95 % band) |
+| `test_mixture_N_dose_response.png` | dose-response curve with each odorant placed on it at 1 h |
 | `test_mixture_N_notes.png` | note-profile shares and note intensities vs time |
 | `forecast_ingredient_summary.csv` | mole fraction, t50, top/heart/base, initial odour value, last time perceived |
 | `forecast_notes_summary.csv` | top-3 notes at 1 min, 15 min, 1 h, 6 h, 24 h with bands |
@@ -246,7 +247,9 @@ The first tab is the deliverable, **"Forecast: dominant notes over time"**:
    100 %, so it hides fading).
 
 The other tabs explain and qualify it: "How it gets there ① Headspace"
-(physics), "② Perceived intensity" (dose-response), "Top / heart / base"
+(physics), "② Perceived intensity" (dose-response: intensity over time plus
+the dose-response curve itself, intensity vs odour value on a log axis, with
+every odorant placed on it at a chosen time and 5-95 % odour-value whiskers), "Top / heart / base"
 (perfumer summary, based on mass evaporated) and "How much to trust it:
 data quality" (value, range, source, confidence, verified flag).
 The static `outputs/*_notes.png` follow the same layout.

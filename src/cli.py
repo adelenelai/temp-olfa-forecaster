@@ -162,7 +162,7 @@ def cmd_forecast(args):
         run_mixture,
         timeseries_table,
     )
-    from .model.plots import plot_headspace, plot_intensity, plot_notes
+    from .model.plots import plot_dose_response, plot_headspace, plot_intensity, plot_notes
 
     out_dir = Path(args.output)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -183,6 +183,7 @@ def cmd_forecast(args):
         plot_headspace(res, out_dir / f"{slug}_headspace.png")
         plot_intensity(res, out_dir / f"{slug}_intensity.png")
         plot_notes(res, out_dir / f"{slug}_notes.png")
+        plot_dose_response(res, out_dir / f"{slug}_dose_response.png")
         series.append(timeseries_table(res))
         notes.append(notes_table(res))
         summaries.append(ingredient_summary(res))

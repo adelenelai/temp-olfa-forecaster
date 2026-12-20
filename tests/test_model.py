@@ -145,3 +145,13 @@ def test_dominant_note_segments_cover_time_and_follow_central_run():
     assert segs[0][2] == res.vocab[int(np.argmax(res.notes[0, 1]))]
     segs2 = dominant_note_segments(res, rank=1)
     assert segs2[0][2] != segs[0][2]
+
+
+def test_dose_response_points_lie_on_curve_and_skip_solvent():
+    from src.model.forecast import dose_response_points
+
+    res = run_mixture("toy", ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40], load_curated(), FAST)
+    pts = dose_response_points(res, 3600.0)
+    assert list(pts["ingredient"]) == ["LIMONENE", "HEDIONE"]  # DPG (solvent) excluded
+    assert np.allclose(pts["intensity"], intensity(pts["odour_value"].to_numpy(), FAST))
+    assert (pts["odour_value_p05"] <= pts["odour_value_p95"]).all()
