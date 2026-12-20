@@ -228,16 +228,14 @@ Sidebar (kept simple for perfumers): pick a mixture; a dose slider per
 ingredient ("Keep formula total at 100 %" on = raising one ingredient lowers
 the others, same amount applied; off = extra material is added on top);
 skin / blotter temperature (vapour pressures scaled from 25 °C with one
-generic ΔHvap = 60 kJ/mol); amount applied. A collapsed **"Advanced (for
-scientists)"** section holds the evaporation coefficient k, the fraction of
-headspace reaching the nose, and per-ingredient overrides of vapour pressure
-and odour threshold (the range scales with the value).
-
-Fixed constants (not in the UI; change in `src/model/config.py`): Hill
-dose-response with exponent n = 0.5 and half-max at odour value 100;
-100 Monte Carlo draws with seed 42, so bands are reproducible. The Stevens
-law remains available for sensitivity checks via
-`python -m src.cli forecast --psychophysics stevens`.
+generic ΔHvap = 60 kJ/mol); amount applied. Below them a short
+**"Model assumptions"** text lists the fixed constants (no controls):
+evaporation rate constant k = 0.005 m/s, fraction of vapour reaching the
+nose = 1, Hill dose-response with exponent n = 0.5 and half-max at odour
+value 100, and 100 uncertainty draws (seed 42). Change them in
+`src/model/config.py`; vapour pressures and thresholds are edited in
+`data/curated/ingredients_curated.csv`. The Stevens law remains available
+for sensitivity checks via `python -m src.cli forecast --psychophysics stevens`.
 
 The first tab is the deliverable, **"Forecast: dominant notes over time"**:
 1. a dominant-note ribbon (strongest and 2nd-strongest note at each moment;

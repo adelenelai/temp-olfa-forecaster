@@ -103,42 +103,23 @@ load = st.sidebar.slider("Amount applied (mg/cm²)", 0.1, 5.0, 1.0, 0.1,
                          help="About 1 mg/cm² is a typical spray on skin or a dipped blotter.")
 
 DEFAULTS = ModelConfig()
-with st.sidebar.expander("Advanced (for scientists)"):
-    k = st.select_slider("Evaporation mass-transfer coefficient k (m/s)",
-                         options=[0.001, 0.002, 0.005, 0.01, 0.02], value=DEFAULTS.mass_transfer_coeff_m_s,
-                         help="Still air ≈ 0.001-0.01. All time scales scale with dose / k.")
-    dilution = st.select_slider("Fraction of surface headspace reaching the nose",
-                                options=[0.001, 0.01, 0.1, 1.0], value=DEFAULTS.nose_dilution)
-    st.markdown("**Override vapour pressure / odour threshold**  \nEdit central values; the low/high range "
-                "scales by the same factor.")
-    cur = curated_base.loc[ingredients]
-    edit = st.data_editor(
-        pd.DataFrame({"vp_pa_25c": cur["vp_pa_25c"], "odt_ppb": cur["odt_ppb"]}),
-        key=f"ovr_{mixture_id}", width="stretch",
-        column_config={"vp_pa_25c": st.column_config.NumberColumn("Psat 25 °C (Pa)", format="%.4g"),
-                       "odt_ppb": st.column_config.NumberColumn("Threshold (ppb)", format="%.4g")},
-    )
-    st.caption(f"Fixed model constants: Hill dose-response (exponent {DEFAULTS.hill_n:g}, half of max at "
-               f"odour value {DEFAULTS.hill_ov50:g}), {DEFAULTS.n_monte_carlo} uncertainty draws "
-               f"(seed {DEFAULTS.random_seed}). Change them in src/model/config.py.")
+st.sidebar.subheader("Model assumptions")
+st.sidebar.caption(
+    f"Fixed values (change in src/model/config.py):  \n"
+    f"• Evaporation rate constant k = {DEFAULTS.mass_transfer_coeff_m_s:g} m/s (still air)  \n"
+    f"• Fraction of vapour reaching the nose = {DEFAULTS.nose_dilution:g} (sniffing right above the surface)  \n"
+    f"• Dose-response: Hill curve, exponent n = {DEFAULTS.hill_n:g}, half of max at odour value {DEFAULTS.hill_ov50:g}  \n"
+    f"• Uncertainty bands: {DEFAULTS.n_monte_carlo} draws over the data ranges (seed {DEFAULTS.random_seed})")
 
 st.title("Temporal Olfactory Forecaster")
 st.caption("Raoult evaporation from a thin film → headspace → odour value → perceived intensity → notes. "
            "Lines = central values, bands = 5-95 % over the data ranges. Indicative, uncalibrated.")
 
-curated = curated_base.copy()
-for ing in ingredients:
-    for col, lo, hi in (("vp_pa_25c", "vp_pa_low", "vp_pa_high"), ("odt_ppb", "odt_ppb_low", "odt_ppb_high")):
-        new, old = edit.loc[ing, col], curated_base.loc[ing, col]
-        if pd.notna(new) and pd.notna(old) and old > 0 and new > 0 and new != old:
-            f = new / old
-            curated.loc[ing, [col, lo, hi]] = curated_base.loc[ing, [col, lo, hi]].to_numpy(float) * f
+curated = curated_base
 
 cfg_items = tuple(sorted(dict(
     temperature_k=273.15 + temp_c,
     film_load_kg_m2=load * 0.01 * ((total / 100.0) if not renormalise else 1.0),
-    mass_transfer_coeff_m_s=k,
-    nose_dilution=dilution,
 ).items()))
 
 if total <= 0:
