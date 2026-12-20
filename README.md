@@ -318,6 +318,14 @@ high values. Lines are the central run; bands are 5-95 % percentiles.
 Its intensity scale differs from the full model's, so compare which note leads
 and when, not absolute strength.
 
+## Validation
+
+[docs/validation_protocol.md](docs/validation_protocol.md) proposes how
+chemistry (gravimetry, headspace GC-MS) and sensory (thresholds,
+dose-response, Temporal Dominance of Sensations) experts could validate each
+step of the model. It includes a dose-change test that separates the full
+model from the baseline.
+
 ## Data provenance
 
 Values were checked against sources on 2026-12-18; see
