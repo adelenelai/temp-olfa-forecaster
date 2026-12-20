@@ -13,6 +13,8 @@ from src.model.perception import intensity as intensity_curve
 
 from src import config as paths
 from src.ingestion import load_formulas
+from src.model.baseline import baseline_segments, run_baseline
+from src.model.baseline import dominant_labels as baseline_dominant_labels
 from src.model.config import ModelConfig
 from src.model.forecast import (
     _bands,
@@ -54,6 +56,15 @@ def forecast(mixture_id, ingredients, weights, curated, cfg_items):
     cfg = ModelConfig(**dict(cfg_items))
     res = run_mixture(mixture_id, list(ingredients), np.array(weights), curated, cfg)
     return res, ingredient_summary(res)
+
+
+@st.cache_data(show_spinner=False)
+def baseline(mixture_id, ingredients, weights, curated, cfg_items):
+    return run_baseline(mixture_id, list(ingredients), np.array(weights), curated, ModelConfig(**dict(cfg_items)))
+
+
+def baseline_dominant(base):
+    return baseline_dominant_labels(base)[0]
 
 
 def time_axis(fig, title=""):
@@ -135,8 +146,9 @@ names = res.ingredients
 # ---------------------------------------------------------------------------
 # Tabs
 # ---------------------------------------------------------------------------
-tab_notes, tab_hs, tab_int, tab_time, tab_data = st.tabs([
+tab_notes, tab_base, tab_hs, tab_int, tab_time, tab_data = st.tabs([
     "Forecast: dominant notes over time",
+    "Baseline vs full model",
     "How it gets there ① Headspace",
     "How it gets there ② Perceived intensity",
     "Top / heart / base",
@@ -302,6 +314,58 @@ with tab_notes:
         st.caption("The share chart always adds up to 100 %, so it shows the make-up of the scent but hides "
                    "fading: a faint smell at 24 h looks as full as a strong one at 1 minute. The heat map "
                    "keeps absolute intensity.")
+
+with tab_base:
+    st.subheader("Baseline vs full model: which note leads, and when")
+    base = baseline(mixture_id, tuple(ingredients), tuple(weights), curated, cfg_items)
+    full_segs = dominant_note_segments(res, rank=0)
+    base_segs = baseline_segments(base, rank=0)
+    rows_spec = (("Full model", 1, full_segs), ("Baseline", 0, base_segs))
+
+    fig = go.Figure()
+    for _, row_y, segs in rows_spec:
+        for t0, t1, lab in segs:
+            fig.add_trace(go.Scatter(
+                x=[t0, t1, t1, t0, t0], y=[row_y - 0.4, row_y - 0.4, row_y + 0.4, row_y + 0.4, row_y - 0.4],
+                fill="toself", mode="lines", line=dict(width=0), fillcolor=note_colour.get(lab, "#e0e0e0"),
+                hoverinfo="skip", showlegend=False))
+            if np.log10(t1 / t0) > 0.35:
+                fig.add_trace(go.Scatter(x=[np.sqrt(t0 * t1)], y=[row_y], mode="text", text=[lab],
+                                         textfont=dict(color="black", size=12), hoverinfo="skip", showlegend=False))
+    full_by_t = np.array([lab_at(j, 0) for j in range(len(t))])
+    base_by_t = np.array(baseline_dominant(base)[1:])
+    fig.add_trace(go.Scatter(
+        x=t, y=np.full(len(t), 0.5), mode="markers", marker=dict(size=1, opacity=0), showlegend=False, name="",
+        text=[f"<b>{fmt_time(tt)}</b><br>full: <b>{f}</b><br>baseline: <b>{b}</b>"
+              for tt, f, b in zip(t, full_by_t, base_by_t)],
+        hovertemplate="%{text}<extra></extra>"))
+    time_axis(fig, "Strongest note over time")
+    fig.update_layout(height=280, hovermode="x unified", showlegend=False)
+    fig.update_yaxes(range=[-0.6, 1.6], tickvals=[1, 0], ticktext=["Full model", "Baseline"], showgrid=False,
+                     zeroline=False, fixedrange=True)
+    fig.update_xaxes(showspikes=True, spikemode="across", spikesnap="cursor", spikethickness=1,
+                     spikecolor="grey", unifiedhovertitle=dict(text="time after application"))
+    st.plotly_chart(fig, width="stretch")
+
+    def handovers(segs):
+        return " → ".join(f"{lab} (from {fmt_time(t0)})" if k else lab for k, (t0, _, lab) in enumerate(segs))
+
+    agree = float(np.mean(full_by_t == base_by_t)) * 100
+    st.dataframe(pd.DataFrame({
+        "model": ["Full model", "Baseline"],
+        "strongest note, in order (with handover times)": [handovers(full_segs), handovers(base_segs)],
+    }), hide_index=True, width="stretch")
+    st.markdown(f"**Agreement:** the two models name the same strongest note for **{agree:.0f} %** of the "
+                f"time axis (1 s to 48 h, log-spaced).")
+    st.caption("Baseline = the simplest version: each ingredient evaporates on its own at a rate set by its "
+               "vapour pressure (no solvent or mixture effect), intensity = log10(odour value) above threshold, "
+               "and each ingredient counts only for its main note. Its intensity is on a different scale, so "
+               "compare which note leads and when, not absolute strength. Grey = nothing perceived. "
+               "The full model assumes ideal mixing: each ingredient evaporates in proportion to its share of "
+               "the liquid film (mole fraction, Raoult's law) times its vapour pressure, with no attraction or "
+               "repulsion between molecules (activity coefficient = 1). The solvent (DPG) is just another "
+               "ingredient with no smell: it dilutes the others, and as it evaporates they become more "
+               "concentrated. Neither model includes perceptual mixture effects such as masking or blending.")
 
 with tab_time:
     s = summary.copy()
