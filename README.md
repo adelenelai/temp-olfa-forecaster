@@ -237,7 +237,7 @@ value 100, and 100 uncertainty draws (seed 42). Change them in
 `data/curated/ingredients_curated.csv`. The Stevens law remains available
 for sensitivity checks via `python -m src.cli forecast --psychophysics stevens`.
 
-The first tab is the deliverable, **"Forecast: dominant notes over time"**:
+The first tab is the deliverable, **"1 · Forecast"** (dominant notes over time):
 1. a dominant-note ribbon (strongest and 2nd-strongest note at each moment;
    grey = nothing above intensity 0.5) stacked on the same time axis as
 2. note-intensity curves for the top N notes (slider, default 5) with 5-95 %
@@ -252,12 +252,13 @@ The first tab is the deliverable, **"Forecast: dominant notes over time"**:
    chart and heat map sit in an expander (the share chart always sums to
    100 %, so it hides fading).
 
-The other tabs explain and qualify it: "How it gets there ① Headspace"
-(physics), "② Perceived intensity" (dose-response: intensity over time plus
+The other tabs explain and qualify it: "2 · Baseline" (the simpler
+baseline model's strongest note next to the full model's), "3 · Headspace"
+(physics), "4 · Intensity" (dose-response: intensity over time plus
 the fixed Hill dose-response curve itself, intensity vs odour value on a log axis, with
-every odorant placed on it at a chosen time and 5-95 % odour-value whiskers), "Top / heart / base"
-(perfumer summary, based on mass evaporated) and "How much to trust it:
-data quality" (value, range, source, confidence, verified flag).
+every odorant placed on it at a chosen time and 5-95 % odour-value whiskers), "5 · Top/heart/base"
+(perfumer summary, based on mass evaporated) and "6 · Data
+quality" (value, range, source, confidence, verified flag).
 The static `outputs/*_notes.png` follow the same layout.
 
 ## The four steps
@@ -294,7 +295,7 @@ high values. Lines are the central run; bands are 5-95 % percentiles.
 ## Baseline model (for comparison)
 
 `src/model/baseline.py` is a deliberately simpler model; the app tab
-"Baseline vs full model" puts its strongest note over time next to the full model's.
+"2 · Baseline" puts its strongest note over time next to the full model's.
 
 - **Evaporation:** each ingredient decays on its own, `n_i(t) = n_i0 · exp(-k_i t)`
   with `k_i = k_mt · Psat_i / (R T N0)`. At t = 0 this matches the full model's

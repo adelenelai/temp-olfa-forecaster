@@ -147,12 +147,12 @@ names = res.ingredients
 # Tabs
 # ---------------------------------------------------------------------------
 tab_notes, tab_base, tab_hs, tab_int, tab_time, tab_data = st.tabs([
-    "Forecast: dominant notes over time",
-    "Baseline vs full model",
-    "How it gets there ① Headspace",
-    "How it gets there ② Perceived intensity",
-    "Top / heart / base",
-    "How much to trust it: data quality",
+    "1 · Forecast",
+    "2 · Baseline",
+    "3 · Headspace",
+    "4 · Intensity",
+    "5 · Top/heart/base",
+    "6 · Data quality",
 ])
 
 with tab_int:
