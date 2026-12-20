@@ -4,7 +4,7 @@ import pytest
 
 from src.model.config import R, ModelConfig
 from src.model.forecast import load_curated, run_mixture
-from src.model.perception import descriptor_weights, intensity, odour_value
+from src.model.perception import descriptor_weights, intensity, note_intensity, odour_value
 from src.model.physics import evaporate, headspace, output_times, weight_pct_to_moles
 
 FAST = ModelConfig(n_monte_carlo=10, t_end_s=24 * 3600.0, n_time_points=120)
@@ -221,3 +221,19 @@ def test_baseline_dominant_note_is_main_descriptor_of_strongest():
             strongest = res.ingredients[int(np.argmax(row))]
             assert first[j] == cur.loc[strongest, "descriptors"].split(";")[0]
             assert second[j] != first[j]
+
+
+def test_note_intensity_adds_odour_values_then_one_curve():
+    """Two identical ingredients sharing a note give Hill(2 OV), not 2 Hill(OV); notes stay <= max."""
+    cfg = ModelConfig()
+    ov = np.array([[50.0, 50.0], [1e6, 1e6]])
+    W = np.array([[1.0], [1.0]])
+    notes = note_intensity(ov, W, cfg)
+    np.testing.assert_allclose(notes[0, 0], intensity(np.array(100.0), cfg))
+    assert notes[0, 0] < 2 * intensity(np.array(50.0), cfg)
+    assert notes.max() <= cfg.intensity_max
+
+
+def test_full_model_notes_never_exceed_max():
+    res = run_mixture("toy", ["LIMONENE", "HEDIONE", "LINALOOL SYNTHETIC", "DPG"], [10, 20, 20, 50], load_curated(), FAST)
+    assert res.notes.max() <= res.cfg.intensity_max

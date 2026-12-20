@@ -289,7 +289,7 @@ with tab_notes:
     time_axis(fig, "Dominant notes (top) and note intensity (bottom) over time")
     fig.update_layout(
         height=640, hovermode="x unified", hoversubplots="axis",
-        yaxis=dict(domain=[0, 0.72], title="intensity (notes = sum over ingredients)", rangemode="tozero"),
+        yaxis=dict(domain=[0, 0.72], title="note intensity (0-10)", rangemode="tozero"),
         yaxis2=dict(domain=[0.78, 1], range=[-0.6, 1.6], tickvals=[1, 0], ticktext=["Strongest", "2nd"],
                     showgrid=False, zeroline=False, fixedrange=True),
         legend=dict(orientation="h", yanchor="top", y=-0.12, x=0),
@@ -298,8 +298,9 @@ with tab_notes:
                      spikedash="solid", spikecolor="grey", unifiedhovertitle=dict(text="time after application"))
     st.plotly_chart(fig, width="stretch")
     st.caption("Top: the note with the highest predicted intensity at each moment and the runner-up "
-               "(grey = nothing above intensity 0.5). Bottom: each note's intensity (sum of the intensities of "
-               "the ingredients whose main descriptor is that note), bands = 5-95 % over the uncertain vapour pressures "
+               "(grey = nothing above intensity 0.5). Bottom: each note's intensity: the odour values of the "
+               "ingredients whose main descriptor is that note are added, then passed once through the "
+               "dose-response curve (so a note, like a single ingredient, never exceeds 10), bands = 5-95 % over the uncertain vapour pressures "
                "and thresholds; dashed black = overall strength (the strongest single ingredient), so you can "
                "see the fragrance fade. Hover anywhere: the vertical line and the box show the same moment in "
                "both panels.")
@@ -435,4 +436,5 @@ with tab_data:
 
 st.divider()
 st.caption("**Ingredients → notes.** Each ingredient counts 100 % for its main (first) descriptor; a note's "
-           "intensity is the sum over the ingredients that share it. Future versions could split each ingredient's intensity across all its descriptors with weights (e.g. 1 / 0.6 / 0.4 / 0.25) instead of using the main descriptor only.")
+           "odour values are added over the ingredients that share it, then turned into intensity with one "
+           "dose-response curve (simple additivity of odour values is an assumption: no masking or synergy). Future versions could split each ingredient's intensity across all its descriptors with weights (e.g. 1 / 0.6 / 0.4 / 0.25) instead of using the main descriptor only.")

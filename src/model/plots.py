@@ -93,7 +93,7 @@ def plot_notes(res: ForecastResult, path: Path, top_n: int = 6) -> None:
     oc, olo, _, ohi = _bands(overall_intensity(res)[..., None], res.cfg)
     ax1.plot(t, oc[1:, 0], "k--", lw=2, label="overall strength (strongest ingredient)")
     ax1.fill_between(t, olo[1:, 0], ohi[1:, 0], color="k", alpha=0.07, linewidth=0)
-    ax1.set_ylabel("note intensity (sum over ingredients)")
+    ax1.set_ylabel("note intensity (0-10)")
     ax1.set_ylim(bottom=0)
     ax1.legend(fontsize=7, ncol=2, loc="upper right")
     ax1.grid(True, alpha=0.3)

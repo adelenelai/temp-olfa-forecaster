@@ -62,9 +62,15 @@ def descriptor_weights(descriptor_lists: list[list[str]], cfg: ModelConfig) -> t
     return vocab, W
 
 
-def note_intensity(intensity_arr: np.ndarray, W: np.ndarray) -> np.ndarray:
-    """(..., n_ingredients) @ (n_ingredients, n_descriptors)."""
-    return intensity_arr @ W
+def note_intensity(ov_arr: np.ndarray, W: np.ndarray, cfg: ModelConfig) -> np.ndarray:
+    """Note intensity: add the odour values within a note, then apply the dose-response once.
+
+    OV_note = sum_i W[i, note] * OV_i   ((..., n_ingredients) @ (n_ingredients, n_notes))
+    I_note  = intensity(OV_note)        (so a note is capped at intensity_max, like one ingredient)
+
+    Simple additivity of odour values is an assumption (no masking or synergy).
+    """
+    return intensity(ov_arr @ W, cfg)
 
 
 def time_to_fraction_remaining(times_s: np.ndarray, frac_remaining: np.ndarray, level: float = 0.5) -> float:

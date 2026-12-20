@@ -112,7 +112,7 @@ def run_mixture(
         remaining = np.where(n0 > 0, moles / np.where(n0 > 0, n0, 1.0), 0.0)
     return ForecastResult(
         mixture_id, list(ingredients), times, w, moles, remaining, hs["x"],
-        hs["conc_ppb"], hs["conc_ng_per_l"], ov, I, vocab, note_intensity(I, W), cur, cfg,
+        hs["conc_ppb"], hs["conc_ng_per_l"], ov, I, vocab, note_intensity(ov, W, cfg), cur, cfg,
     )
 
 

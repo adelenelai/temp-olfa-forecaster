@@ -286,9 +286,12 @@ half-max at OV = 100). A Stevens power law (`I = OV^0.5` above threshold) is
 available with `--psychophysics stevens`. Solvents (no threshold) give 0.
 
 **(d) Notes.** Each ingredient has 2-4 ordered descriptors. It counts 100 %
-for its main (first) descriptor, and a note's intensity is the sum over the
-ingredients whose main descriptor it is (`descriptor_rank_weights =
-(1, 0, 0, 0)` in `config.py`). Future versions could split each ingredient's intensity across all its descriptors with weights (e.g. 1 / 0.6 / 0.4 / 0.25) instead of using the main descriptor only.
+for its main (first) descriptor (`descriptor_rank_weights = (1, 0, 0, 0)` in
+`config.py`). Within a note the **odour values** are added, then the
+dose-response curve is applied once: `I_note = Hill(sum_i OV_i)`. A note
+therefore saturates at 10 just like a single ingredient, and one very potent
+ingredient is not outvoted by several moderate ones (two equal ingredients give
+Hill(2 OV), not 2 Hill(OV)). Simple additivity of odour values is an assumption. Future versions could split each ingredient's intensity across all its descriptors with weights (e.g. 1 / 0.6 / 0.4 / 0.25) instead of using the main descriptor only.
 Setting `descriptor_rank_weights = (1, 0.6, 0.4, 0.25)` already does this
 (weights normalised per ingredient). Ingredients are classed top / heart / base by time to 50 %
 mass evaporated (<= 0.5 h, <= 6 h, > 6 h).
@@ -356,8 +359,8 @@ and requests PubChem's current SMILES property names
 - One mass-transfer coefficient, constant 25 C, no skin absorption, no
   substrate retention, no Psat(T) correction for skin temperature.
 - Each ingredient is perceived independently: no masking, synergy,
-  adaptation or mixture suppression. Summing intensities per note favours
-  notes that many ingredients share (e.g. "floral" in Mixture 1).
+  adaptation or mixture suppression. Odour values add within a note (simple
+  additivity), which still favours notes that many ingredients share.
 - Odour thresholds vary by orders of magnitude across methods and people;
   specific anosmias (e.g. musks, Ambroxan) are common.
 - Blends (Peach Pure) are represented by one component.
