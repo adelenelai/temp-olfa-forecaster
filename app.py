@@ -85,49 +85,47 @@ mixture_id = st.sidebar.selectbox("Mixture", sorted(formulas["mixture_id"].uniqu
 mix = formulas[formulas["mixture_id"] == mixture_id]
 ingredients = mix["ingredient_normalized"].tolist()
 
-st.sidebar.subheader("Dosage (wt %)")
+st.sidebar.subheader("Dosage (% of formula)")
 renormalise = st.sidebar.checkbox(
-    "Renormalise to 100 %", value=True,
-    help="On: the applied amount stays the same and the slider changes the composition. "
-         "Off: extra material is added on top (applied amount scales with the formula total).")
+    "Keep formula total at 100 %", value=True,
+    help="On: raising one ingredient lowers the others proportionally (same amount of perfume applied). "
+         "Off: extra material is added on top, so more perfume is applied in total.")
 weights = []
 for ing, w0 in zip(ingredients, mix["weight_pct"]):
     weights.append(st.sidebar.slider(ing.title(), 0.0, max(60.0, float(w0) * 2), float(w0), 0.05, key=f"w_{mixture_id}_{ing}"))
 total = float(sum(weights))
-st.sidebar.caption(f"Formula total: {total:.2f} %" + (" (renormalised to 100 %)" if renormalise else ""))
+st.sidebar.caption(f"Formula total: {total:.2f} %" + (" (rescaled to 100 %)" if renormalise else ""))
 
 st.sidebar.subheader("Conditions")
-temp_c = st.sidebar.slider("Temperature (°C)", 20.0, 37.0, 25.0, 0.5,
-                           help="32 °C ≈ skin. Vapour pressures are scaled from 25 °C with one generic ΔHvap.")
-load = st.sidebar.slider("Applied dose (mg/cm²)", 0.1, 5.0, 1.0, 0.1)
-k = st.sidebar.select_slider("Evaporation mass-transfer coefficient k (m/s)",
-                             options=[0.001, 0.002, 0.005, 0.01, 0.02], value=0.005,
-                             help="Still air ≈ 0.001-0.01. All time scales scale with dose / k.")
-dilution = st.sidebar.select_slider("Fraction of surface headspace reaching the nose",
-                                    options=[0.001, 0.01, 0.1, 1.0], value=1.0)
+temp_c = st.sidebar.slider("Skin / blotter temperature (°C)", 20.0, 37.0, 25.0, 0.5,
+                           help="About 32 °C on skin, 20-25 °C on a blotter in the lab. Warmer = faster, stronger, shorter.")
+load = st.sidebar.slider("Amount applied (mg/cm²)", 0.1, 5.0, 1.0, 0.1,
+                         help="About 1 mg/cm² is a typical spray on skin or a dipped blotter.")
 
-st.sidebar.subheader("Perception")
-psycho = st.sidebar.radio("Dose-response", ["hill", "stevens"], horizontal=True)
-ov50 = st.sidebar.select_slider("Hill: odour value at half-max", options=[10.0, 30.0, 100.0, 300.0, 1000.0], value=100.0)
-n_exp = st.sidebar.slider("Exponent n", 0.2, 1.0, 0.5, 0.05)
-n_mc = st.sidebar.select_slider("Monte Carlo draws (uncertainty bands)", options=[0, 25, 50, 100, 200], value=50)
-
-# ---------------------------------------------------------------------------
-# Data overrides
-# ---------------------------------------------------------------------------
-st.title("Temporal Olfactory Forecaster")
-st.caption("Raoult evaporation from a thin film → headspace → odour value → perceived intensity → notes. "
-           "Lines = central values, bands = 5-95 % over the data ranges. Indicative, uncalibrated.")
-
-with st.expander("Override vapour pressure / odour threshold per ingredient"):
-    st.write("Edit the central values. Low/high ranges are scaled by the same factor.")
+DEFAULTS = ModelConfig()
+with st.sidebar.expander("Advanced (for scientists)"):
+    k = st.select_slider("Evaporation mass-transfer coefficient k (m/s)",
+                         options=[0.001, 0.002, 0.005, 0.01, 0.02], value=DEFAULTS.mass_transfer_coeff_m_s,
+                         help="Still air ≈ 0.001-0.01. All time scales scale with dose / k.")
+    dilution = st.select_slider("Fraction of surface headspace reaching the nose",
+                                options=[0.001, 0.01, 0.1, 1.0], value=DEFAULTS.nose_dilution)
+    st.markdown("**Override vapour pressure / odour threshold**  \nEdit central values; the low/high range "
+                "scales by the same factor.")
     cur = curated_base.loc[ingredients]
     edit = st.data_editor(
         pd.DataFrame({"vp_pa_25c": cur["vp_pa_25c"], "odt_ppb": cur["odt_ppb"]}),
         key=f"ovr_{mixture_id}", width="stretch",
         column_config={"vp_pa_25c": st.column_config.NumberColumn("Psat 25 °C (Pa)", format="%.4g"),
-                       "odt_ppb": st.column_config.NumberColumn("Odour threshold (ppb)", format="%.4g")},
+                       "odt_ppb": st.column_config.NumberColumn("Threshold (ppb)", format="%.4g")},
     )
+    st.caption(f"Fixed model constants: Hill dose-response (exponent {DEFAULTS.hill_n:g}, half of max at "
+               f"odour value {DEFAULTS.hill_ov50:g}), {DEFAULTS.n_monte_carlo} uncertainty draws "
+               f"(seed {DEFAULTS.random_seed}). Change them in src/model/config.py.")
+
+st.title("Temporal Olfactory Forecaster")
+st.caption("Raoult evaporation from a thin film → headspace → odour value → perceived intensity → notes. "
+           "Lines = central values, bands = 5-95 % over the data ranges. Indicative, uncalibrated.")
+
 curated = curated_base.copy()
 for ing in ingredients:
     for col, lo, hi in (("vp_pa_25c", "vp_pa_low", "vp_pa_high"), ("odt_ppb", "odt_ppb_low", "odt_ppb_high")):
@@ -141,11 +139,6 @@ cfg_items = tuple(sorted(dict(
     film_load_kg_m2=load * 0.01 * ((total / 100.0) if not renormalise else 1.0),
     mass_transfer_coeff_m_s=k,
     nose_dilution=dilution,
-    psychophysics=psycho,
-    hill_ov50=ov50,
-    hill_n=n_exp,
-    stevens_n=n_exp,
-    n_monte_carlo=n_mc,
 ).items()))
 
 if total <= 0:
@@ -172,7 +165,7 @@ with tab_int:
     odor = [i for i, n in enumerate(names) if res.curated.loc[n, "role"] != "solvent"]
     fig = band_figure(t, c[1:, odor], lo[1:, odor], hi[1:, odor], [names[i] for i in odor], PALETTE,
                       title="Perceived intensity per ingredient (0-10)")
-    fig.update_yaxes(title="intensity", range=[0, res.cfg.intensity_max if psycho == "hill" else None])
+    fig.update_yaxes(title="intensity", range=[0, res.cfg.intensity_max])
     st.plotly_chart(fig, width="stretch")
     st.caption("Step 2 (psychophysics): headspace ÷ odour threshold = odour value, passed through the "
                "non-linear dose-response curve. Each ingredient is rated as if smelled alone: no masking "
@@ -187,13 +180,12 @@ with tab_int:
     ov_min, ov_max = 1e-2, 1e6
     grid = np.geomspace(ov_min, ov_max, 400)
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=grid, y=intensity_curve(grid, res.cfg), name=f"{psycho} curve",
+    fig.add_trace(go.Scatter(x=grid, y=intensity_curve(grid, res.cfg), name="dose-response curve",
                              line=dict(color="#9e9e9e", width=3), hoverinfo="skip"))
     fig.add_vline(x=1, line_dash="dot", line_color="grey", annotation_text="threshold (OV = 1)",
                   annotation_position="top left")
-    if psycho == "hill":
-        fig.add_vline(x=res.cfg.hill_ov50, line_dash="dash", line_color="grey",
-                      annotation_text=f"half of max (OV = {res.cfg.hill_ov50:g})", annotation_position="bottom right")
+    fig.add_vline(x=res.cfg.hill_ov50, line_dash="dash", line_color="grey",
+                  annotation_text=f"half of max (OV = {res.cfg.hill_ov50:g})", annotation_position="bottom right")
     visible = pts[pts["odour_value"] >= ov_min]
     hidden = pts[pts["odour_value"] < ov_min]
     for k, r in enumerate(visible.itertuples()):
@@ -211,8 +203,7 @@ with tab_int:
                            "<br>intensity %{y:.2f}<extra></extra>")))
     fig.update_xaxes(type="log", range=[np.log10(ov_min), np.log10(ov_max)],
                      title="odour value OV = headspace concentration ÷ odour threshold (log scale)")
-    fig.update_yaxes(title="perceived intensity (0-10)", range=[0, res.cfg.intensity_max + 0.5]
-                     if psycho == "hill" else None)
+    fig.update_yaxes(title="perceived intensity (0-10)", range=[0, res.cfg.intensity_max + 0.5])
     fig.update_layout(height=520, margin=dict(l=10, r=10, t=30, b=10), showlegend=False)
     st.plotly_chart(fig, width="stretch")
     note = ""

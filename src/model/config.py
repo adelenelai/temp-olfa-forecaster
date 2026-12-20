@@ -58,7 +58,8 @@ class ModelConfig:
     summary_times_s: tuple[float, ...] = (60.0, 900.0, 3600.0, 6 * 3600.0, 24 * 3600.0)
 
     # --- uncertainty ----------------------------------------------------------
-    n_monte_carlo: int = 200
+    # Fixed for the app (seeded, so results are reproducible).
+    n_monte_carlo: int = 100
     random_seed: int = 42
     band_percentiles: tuple[float, float, float] = (5.0, 50.0, 95.0)
     extra: dict = field(default_factory=dict)

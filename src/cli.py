@@ -275,8 +275,9 @@ def main():
         help="Curated ingredient property table.",
     )
     forecast_parser.add_argument("--output", default=str(config.PROJECT_ROOT / "outputs"))
-    forecast_parser.add_argument("--n-mc", type=int, default=200, help="Monte Carlo samples.")
-    forecast_parser.add_argument("--psychophysics", choices=["hill", "stevens"], default="hill")
+    forecast_parser.add_argument("--n-mc", type=int, default=100, help="Monte Carlo samples (default 100, as in the app).")
+    forecast_parser.add_argument("--psychophysics", choices=["hill", "stevens"], default="hill",
+                                 help="Hill is the fixed default; Stevens kept for sensitivity checks only.")
     forecast_parser.set_defaults(func=cmd_forecast)
 
     args = parser.parse_args()

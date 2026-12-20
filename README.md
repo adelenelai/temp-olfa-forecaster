@@ -201,7 +201,7 @@ notes dominate over time. Every parameter is in `src/model/config.py`.
 
 ```bash
 conda activate givaudan-rdkit-2026091   # needs pandas, numpy, matplotlib, openpyxl
-python -m src.cli forecast              # optional: --n-mc 500 --psychophysics stevens
+python -m src.cli forecast              # optional (sensitivity): --n-mc 500 --psychophysics stevens
 pytest -q
 ```
 
@@ -224,14 +224,20 @@ conda activate givaudan-rdkit-2026091   # streamlit + plotly installed there
 streamlit run app.py                    # opens http://localhost:8501
 ```
 
-Sidebar: pick a mixture; dosage slider per ingredient ("Renormalise to 100 %"
-on = composition changes at constant applied amount; off = extra material is
-added on top, so the applied amount scales with the formula total);
-temperature (vapour pressures scaled from 25 °C with one generic
-ΔHvap = 60 kJ/mol), applied dose, evaporation coefficient k, fraction of
-headspace reaching the nose, Hill/Stevens dose-response, number of Monte
-Carlo draws (default 50 for speed). An expander lets you override any
-ingredient's vapour pressure or odour threshold (its range scales with it).
+Sidebar (kept simple for perfumers): pick a mixture; a dose slider per
+ingredient ("Keep formula total at 100 %" on = raising one ingredient lowers
+the others, same amount applied; off = extra material is added on top);
+skin / blotter temperature (vapour pressures scaled from 25 °C with one
+generic ΔHvap = 60 kJ/mol); amount applied. A collapsed **"Advanced (for
+scientists)"** section holds the evaporation coefficient k, the fraction of
+headspace reaching the nose, and per-ingredient overrides of vapour pressure
+and odour threshold (the range scales with the value).
+
+Fixed constants (not in the UI; change in `src/model/config.py`): Hill
+dose-response with exponent n = 0.5 and half-max at odour value 100;
+100 Monte Carlo draws with seed 42, so bands are reproducible. The Stevens
+law remains available for sensitivity checks via
+`python -m src.cli forecast --psychophysics stevens`.
 
 The first tab is the deliverable, **"Forecast: dominant notes over time"**:
 1. a dominant-note ribbon (strongest and 2nd-strongest note at each moment;
@@ -248,7 +254,7 @@ The first tab is the deliverable, **"Forecast: dominant notes over time"**:
 
 The other tabs explain and qualify it: "How it gets there ① Headspace"
 (physics), "② Perceived intensity" (dose-response: intensity over time plus
-the dose-response curve itself, intensity vs odour value on a log axis, with
+the fixed Hill dose-response curve itself, intensity vs odour value on a log axis, with
 every odorant placed on it at a chosen time and 5-95 % odour-value whiskers), "Top / heart / base"
 (perfumer summary, based on mass evaporated) and "How much to trust it:
 data quality" (value, range, source, confidence, verified flag).
@@ -281,7 +287,7 @@ split over them with rank weights 1, 0.6, 0.4, 0.25 (normalised) and summed
 per descriptor. Ingredients are classed top / heart / base by time to 50 %
 mass evaporated (<= 0.5 h, <= 6 h, > 6 h).
 
-**Uncertainty.** Vapour pressures and odour thresholds are sampled 200 times
+**Uncertainty.** Vapour pressures and odour thresholds are sampled 100 times (seed 42)
 from a triangular distribution in log10 space over the curated low / central /
 high values. Lines are the central run; bands are 5-95 % percentiles.
 
