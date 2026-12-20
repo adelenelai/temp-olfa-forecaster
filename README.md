@@ -228,7 +228,9 @@ Sidebar (kept simple for perfumers): pick a mixture; a dose slider per
 ingredient ("Keep formula total at 100 %" on = raising one ingredient lowers
 the others, same amount applied; off = extra material is added on top);
 skin / blotter temperature (vapour pressures scaled from 25 °C with one
-generic ΔHvap = 60 kJ/mol); amount applied. Below them a short
+generic ΔHvap = 60 kJ/mol); amount applied; a **Time axis: Log / Linear**
+switch (default log, 1 s-48 h, which spreads out the first minutes; linear
+shows 0-48 h in clock time) that applies to every time chart. Below them a short
 **"Model assumptions"** text lists the fixed constants (no controls):
 evaporation rate constant k = 0.005 m/s, fraction of vapour reaching the
 nose = 1, Hill dose-response with exponent n = 0.5 and half-max at odour

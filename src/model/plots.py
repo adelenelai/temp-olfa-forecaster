@@ -16,7 +16,7 @@ def _time_axis(ax):
     ticks = [60, 600, 3600, 6 * 3600, 24 * 3600, 48 * 3600]
     ax.set_xticks(ticks)
     ax.set_xticklabels(["1 min", "10 min", "1 h", "6 h", "24 h", "48 h"])
-    ax.set_xlabel("time after application")
+    ax.set_xlabel("time after application (log scale)")
     ax.grid(True, which="major", alpha=0.3)
 
 

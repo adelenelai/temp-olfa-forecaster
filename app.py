@@ -63,12 +63,27 @@ def baseline(mixture_id, ingredients, weights, curated, cfg_items):
     return run_baseline(mixture_id, list(ingredients), np.array(weights), curated, ModelConfig(**dict(cfg_items)))
 
 
+def segment_label_x(t0, t1):
+    """Where to write a note name inside a ribbon segment, or None if the segment is too narrow on screen."""
+    if LOG_TIME:
+        return np.sqrt(t0 * t1) if np.log10(t1 / t0) > 0.35 else None
+    return (t0 + t1) / 2 if (t1 - t0) > 0.07 * 48 * 3600 else None
+
+
 def baseline_dominant(base):
     return baseline_dominant_labels(base)[0]
 
 
+LIN_TICKS = [h * 3600 for h in range(0, 49, 6)]
+LIN_TICK_TEXT = [f"{h} h" for h in range(0, 49, 6)]
+
+
 def time_axis(fig, title=""):
-    fig.update_xaxes(type="log", tickvals=TICKS, ticktext=TICK_TEXT, title="time after application")
+    if LOG_TIME:
+        fig.update_xaxes(type="log", tickvals=TICKS, ticktext=TICK_TEXT, title="time after application (log scale)")
+    else:
+        fig.update_xaxes(type="linear", range=[0, 48 * 3600], tickvals=LIN_TICKS, ticktext=LIN_TICK_TEXT,
+                         title="time after application (linear scale)")
     fig.update_layout(title=title, height=480, margin=dict(l=10, r=10, t=50, b=10), legend=dict(font=dict(size=10)))
     return fig
 
@@ -114,6 +129,11 @@ temp_c = st.sidebar.slider("Skin / blotter temperature (°C)", 20.0, 37.0, 25.0,
                            help="About 32 °C on skin, 20-25 °C on a blotter in the lab. Warmer = faster, stronger, shorter.")
 load = st.sidebar.slider("Amount applied (mg/cm²)", 0.1, 5.0, 1.0, 0.1,
                          help="About 1 mg/cm² is a typical spray on skin or a dipped blotter.")
+
+st.sidebar.subheader("Display")
+LOG_TIME = st.sidebar.radio(
+    "Time axis", ["Log", "Linear"], horizontal=True,
+    help="Log spreads out the first minutes (top notes); linear shows clock time evenly, 0-48 h.") == "Log"
 
 DEFAULTS = ModelConfig()
 st.sidebar.subheader("Model assumptions")
@@ -239,8 +259,8 @@ with tab_notes:
                 x=[t0, t1, t1, t0, t0], y=[row_y - 0.4, row_y - 0.4, row_y + 0.4, row_y + 0.4, row_y - 0.4],
                 fill="toself", mode="lines", line=dict(width=0), fillcolor=note_colour.get(lab, "#999"),
                 hoverinfo="skip", showlegend=False, yaxis="y2"))
-            if np.log10(t1 / t0) > 0.35:
-                fig.add_trace(go.Scatter(x=[np.sqrt(t0 * t1)], y=[row_y], mode="text", text=[lab],
+            if (x_lab := segment_label_x(t0, t1)) is not None:
+                fig.add_trace(go.Scatter(x=[x_lab], y=[row_y], mode="text", text=[lab],
                                          textfont=dict(color="black", size=12), hoverinfo="skip",
                                          showlegend=False, yaxis="y2"))
     # invisible hover carrier for the ribbon: readable time + strongest / runner-up note
@@ -329,8 +349,8 @@ with tab_base:
                 x=[t0, t1, t1, t0, t0], y=[row_y - 0.4, row_y - 0.4, row_y + 0.4, row_y + 0.4, row_y - 0.4],
                 fill="toself", mode="lines", line=dict(width=0), fillcolor=note_colour.get(lab, "#e0e0e0"),
                 hoverinfo="skip", showlegend=False))
-            if np.log10(t1 / t0) > 0.35:
-                fig.add_trace(go.Scatter(x=[np.sqrt(t0 * t1)], y=[row_y], mode="text", text=[lab],
+            if (x_lab := segment_label_x(t0, t1)) is not None:
+                fig.add_trace(go.Scatter(x=[x_lab], y=[row_y], mode="text", text=[lab],
                                          textfont=dict(color="black", size=12), hoverinfo="skip", showlegend=False))
     full_by_t = np.array([lab_at(j, 0) for j in range(len(t))])
     base_by_t = np.array(baseline_dominant(base)[1:])
