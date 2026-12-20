@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 from src.enrichment import enrich_verified
@@ -78,3 +79,60 @@ def test_registry_merge_keeps_ai_suggestions(tmp_path):
     row = pd.read_csv(path, dtype=str).fillna("").iloc[0]
     assert row["match_status"] == AI_STATUS and row["pubchem_cid"] == "1"
     assert row["ai_check"] == "agrees with PubChem candidate"
+
+
+# ---------------------------------------------------------------------------
+# Pipeline -> model inputs
+# ---------------------------------------------------------------------------
+import pytest
+
+from src.model.config import ModelConfig
+from src.model.forecast import InputDataError, load_inputs, run_mixture
+
+
+def test_forecast_runs_from_pipeline_files():
+    from src import config
+    from src.ingestion import load_formulas
+
+    formulas = load_formulas(config.RAW_DIR / "Lead DS - Technical Case Study - Data.xlsx")
+    names = sorted(formulas["ingredient_normalized"].unique())
+    inputs = load_inputs(names)
+    props = pd.read_csv(config.PROPERTIES_FILE).set_index("ingredient_raw")
+    # MW comes from enrich (PubChem), not from the curated table
+    assert (inputs.loc[names, "mw_g_mol"] == props.loc[names, "molecular_weight_g_mol"]).all()
+    for mix, g in formulas.groupby("mixture_id"):
+        res = run_mixture(mix, g["ingredient_normalized"].tolist(), g["weight_pct"].to_numpy(), inputs,
+                          ModelConfig(n_monte_carlo=2, n_time_points=30))
+        assert np.isfinite(res.notes).all()
+
+
+def _write(tmp_path, status="verified", with_props=True, with_curated=True):
+    ov = tmp_path / "ov.csv"
+    pd.DataFrame([{"ingredient_raw": "X", "pubchem_cid": "6549", "match_status": status}]).to_csv(ov, index=False)
+    pr = tmp_path / "props.csv"
+    pd.DataFrame([{"ingredient_raw": "X", "pubchem_cid": "6549", "molecular_weight_g_mol": "154.25",
+                   "isomeric_smiles": "C", "iupac_name": "x"}] if with_props else
+                 [], columns=["ingredient_raw", "pubchem_cid", "molecular_weight_g_mol", "isomeric_smiles",
+                              "iupac_name"]).to_csv(pr, index=False)
+    cur = pd.read_csv("data/curated/properties_curated.csv", dtype=str)
+    if not with_curated:
+        cur = cur[cur["pubchem_cid"] != "6549"]
+    cu = tmp_path / "cur.csv"
+    cur.to_csv(cu, index=False)
+    return dict(overrides_file=ov, properties_file=pr, curated_file=cu)
+
+
+@pytest.mark.parametrize("names,kwargs,message", [
+    (["Y"], {}, "not in the sign-off sheet"),
+    (["X"], {"status": "ai_suggested"}, "not verified"),
+    (["X"], {"with_props": False}, "run enrich"),
+    (["X"], {"with_curated": False}, "no row in properties_curated.csv"),
+])
+def test_load_inputs_errors_are_clear(tmp_path, names, kwargs, message):
+    with pytest.raises(InputDataError, match=message):
+        load_inputs(names, **_write(tmp_path, **kwargs))
+
+
+def test_load_inputs_ok_with_all_steps(tmp_path):
+    out = load_inputs(["X"], **_write(tmp_path))
+    assert out.loc["X", "mw_g_mol"] == 154.25 and out.loc["X", "role"] == "odorant"

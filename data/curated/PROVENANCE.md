@@ -1,7 +1,7 @@
 # Provenance of curated ingredient data
 
 Checked 2026-12-18. **"Verified" means a source page was actually opened** in
-that check; the value and URL are in `ingredients_curated.csv`
+that check; the value and URL are in `properties_curated.csv` (keyed by `pubchem_cid`)
 (`vp_source`, `odt_source`, `vp_verified`, `odt_verified`). Nothing marked
 verified comes from memory. Units: vapour pressure in Pa at 25 °C
 (1 mmHg = 133.322 Pa); odour detection threshold in ppb v/v in **air**

@@ -6,7 +6,7 @@ built before the identity sign-off step was finished, so the two case-study
 formulas are back-filled once. New formulas go through resolve and human
 review instead; this module is not needed for them.
 
-The curated table (data/curated/ingredients_curated.csv) was built with AI help
+The curated table (now data/curated/properties_curated.csv, keyed by pubchem_cid) was built with AI help
 (Claude) from PubChem and opened sources. This step copies its identities into
 the sign-off sheet as match_status = "ai_suggested" - never "verified" - and
 compares each one with the rules-based PubChem candidates:
@@ -72,7 +72,7 @@ def prefill_identities(
     for col in ("identity_name", "smiles", "ai_check"):
         if col not in out:
             out[col] = ""
-    cur = curated.set_index("ingredient_raw")
+    cur = curated.set_index("reference_name" if "reference_name" in curated else "ingredient_raw")
     cand_cids: dict[str, list[str]] = {}
     if not candidates.empty and "cid" in candidates:
         for name, grp in candidates.groupby("ingredient_raw"):

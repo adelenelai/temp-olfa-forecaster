@@ -173,7 +173,7 @@ def cmd_forecast(args):
     from .model.config import ModelConfig
     from .model.forecast import (
         ingredient_summary,
-        load_curated,
+        load_inputs,
         notes_summary,
         notes_table,
         run_mixture,
@@ -184,8 +184,8 @@ def cmd_forecast(args):
     out_dir = Path(args.output)
     out_dir.mkdir(parents=True, exist_ok=True)
     cfg = ModelConfig(n_monte_carlo=args.n_mc, psychophysics=args.psychophysics)
-    curated = load_curated(args.curated)
     formulas = load_formulas(args.input)
+    curated = load_inputs(sorted(formulas["ingredient_normalized"].unique()), curated_file=args.curated)
 
     series, notes, summaries, note_sums = [], [], [], []
     for mixture_id, group in formulas.groupby("mixture_id", sort=True):
@@ -297,8 +297,8 @@ def main():
     )
     forecast_parser.add_argument(
         "--curated",
-        default=str(config.DATA_DIR / "curated" / "ingredients_curated.csv"),
-        help="Curated ingredient property table.",
+        default=str(config.CURATED_FILE),
+        help="Hand-curated property table keyed by pubchem_cid (vapour pressure, threshold, descriptors).",
     )
     forecast_parser.add_argument("--output", default=str(config.PROJECT_ROOT / "outputs"))
     forecast_parser.add_argument("--n-mc", type=int, default=100, help="Monte Carlo samples (default 100, as in the app).")

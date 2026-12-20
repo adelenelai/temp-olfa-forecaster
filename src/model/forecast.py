@@ -24,12 +24,68 @@ from .perception import (
 )
 from .physics import evaporate, headspace, output_times, weight_pct_to_moles
 
-CURATED_FILE = Path(__file__).resolve().parents[2] / "data" / "curated" / "ingredients_curated.csv"
+_DATA = Path(__file__).resolve().parents[2] / "data"
+OVERRIDES_FILE = _DATA / "processed" / "identity_overrides.csv"
+PROPERTIES_FILE = _DATA / "processed" / "chemical_properties.csv"
+CURATED_FILE = _DATA / "curated" / "properties_curated.csv"
 
 
-def load_curated(path: str | Path = CURATED_FILE) -> pd.DataFrame:
-    df = pd.read_csv(path)
-    df["descriptors"] = df["descriptors"].fillna("")
+class InputDataError(ValueError):
+    """An ingredient cannot be forecast because a pipeline step is missing."""
+
+
+def load_inputs(
+    ingredients: list[str] | None = None,
+    overrides_file: str | Path = OVERRIDES_FILE,
+    properties_file: str | Path = PROPERTIES_FILE,
+    curated_file: str | Path = CURATED_FILE,
+) -> pd.DataFrame:
+    """Model inputs per BOM ingredient name, built from the pipeline outputs.
+
+    BOM name -> identity_overrides.csv (must be match_status "verified") -> pubchem_cid
+             -> chemical_properties.csv (from `enrich`: MW, SMILES, IUPAC name)
+             -> properties_curated.csv, keyed by pubchem_cid (hand-curated vapour
+                pressure, odour threshold, descriptors, role, sources, confidence).
+    Blends modelled by one compound (Peach Pure) use that compound's CID.
+
+    With `ingredients`, every name is checked and a clear InputDataError lists
+    each one that cannot be forecast. Returns a table indexed by BOM name.
+    """
+    ov = pd.read_csv(overrides_file, dtype=str).fillna("")
+    props = pd.read_csv(properties_file, dtype=str).fillna("") if Path(properties_file).exists() else pd.DataFrame(
+        columns=["pubchem_cid", "molecular_weight_g_mol", "isomeric_smiles", "iupac_name"])
+    cur = pd.read_csv(curated_file, dtype=str).fillna("")
+
+    verified = ov[ov["match_status"].str.strip().str.lower() == "verified"]
+    df = (verified[["ingredient_raw", "pubchem_cid"]]
+          .merge(props[["pubchem_cid", "molecular_weight_g_mol", "isomeric_smiles", "iupac_name"]]
+                 .drop_duplicates("pubchem_cid"), on="pubchem_cid", how="left")
+          .merge(cur, on="pubchem_cid", how="left", indicator=True))
+
+    if ingredients is not None:
+        problems = []
+        status = ov.set_index("ingredient_raw")["match_status"]
+        rows = df.set_index("ingredient_raw")
+        for name in dict.fromkeys(ingredients):
+            if name not in status.index:
+                problems.append(f"{name}: not in the sign-off sheet (run ingest and resolve)")
+            elif status[name].strip().lower() != "verified":
+                problems.append(f"{name}: identity not verified (status '{status[name]}'): review it in "
+                                f"identity_overrides.csv and set match_status to 'verified', then run enrich")
+            elif not rows.loc[name, "molecular_weight_g_mol"] or pd.isna(rows.loc[name, "molecular_weight_g_mol"]):
+                problems.append(f"{name}: no enriched properties for CID {rows.loc[name, 'pubchem_cid']} (run enrich)")
+            elif rows.loc[name, "_merge"] != "both":
+                problems.append(f"{name}: no row in properties_curated.csv for CID {rows.loc[name, 'pubchem_cid']} "
+                                f"(add vapour pressure, threshold and descriptors by hand)")
+        if problems:
+            raise InputDataError("Cannot forecast these ingredients:\n  " + "\n  ".join(problems)
+                                 + "\nPipeline: ingest -> resolve -> review (set verified) -> enrich -> curated properties.")
+
+    df = df[df["_merge"] == "both"].drop(columns="_merge")
+    df = df[df["molecular_weight_g_mol"].astype(str) != ""]
+    df = df.rename(columns={"molecular_weight_g_mol": "mw_g_mol", "isomeric_smiles": "smiles"})
+    num = ["mw_g_mol", "vp_pa_25c", "vp_pa_low", "vp_pa_high", "odt_ppb", "odt_ppb_low", "odt_ppb_high"]
+    df[num] = df[num].apply(pd.to_numeric, errors="coerce")
     return df.set_index("ingredient_raw")
 
 
@@ -94,7 +150,8 @@ def run_mixture(
 ) -> ForecastResult:
     missing = [i for i in ingredients if i not in curated.index]
     if missing:
-        raise KeyError(f"No curated data for: {missing}")
+        load_inputs(list(ingredients))  # raises InputDataError explaining which pipeline step is missing
+        raise KeyError(f"No input data for: {missing}")
     cur = curated.loc[ingredients]
     mw = cur["mw_g_mol"].to_numpy(float)
     w = np.asarray(weight_pct, dtype=float)

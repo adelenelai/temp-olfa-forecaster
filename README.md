@@ -26,6 +26,35 @@ retrieving molecular properties **only after a human has approved an identity**.
 These limitations are intentional. Supplier documentation and expert review are
 needed for proprietary ingredients, mixtures, grades, stereoisomers and trade names.
 
+## Data flow, from Excel to forecast
+
+```
+Excel BOM -> ingest -> resolve -> human sign-off -> enrich -> [hand-curated properties] -> forecast / app
+```
+
+- **ingest:** names, weights, totals check, ingredient registry.
+- **resolve:** PubChem candidates found by exact name, then cleaned name, then
+  alias table. Rules only, no AI.
+- **human sign-off (manual):** set `match_status = verified` in
+  `data/processed/identity_overrides.csv`.
+- **enrich:** PubChem molecular weight, SMILES and IUPAC name for verified
+  identities, written to `data/processed/chemical_properties.csv`.
+- **hand-curated properties (manual):** `data/curated/properties_curated.csv`,
+  keyed by `pubchem_cid`. It holds vapour pressure, odour threshold (each with
+  low / central / high), descriptors, role, sources and confidence. These are
+  not retrieved automatically.
+- **forecast / app:** `load_inputs` in `src/model/forecast.py` joins BOM name,
+  verified CID, enriched MW, and the curated properties for that CID. Molecular
+  weight comes from `enrich`, not from the curated table.
+- **What stops the run:** an ingredient that is missing from the sign-off sheet,
+  not verified, not enriched, or without a curated property row stops the run
+  with a message naming the step to do.
+- **Blends:** a blend modelled by one compound (Peach Pure as
+  gamma-undecalactone) uses that compound's CID.
+
+The one-off migration that seeded the sign-off sheet for the case study is
+described separately below. It is not part of this flow.
+
 ## Quick start
 
 Python 3.10+ recommended.
@@ -132,7 +161,8 @@ rows remain in the registry and are listed in the log.
 
 This step is not part of the regular pipeline (ingest → resolve → human review → enrich).
 The model and its hand-curated ingredient table
-(`data/curated/ingredients_curated.csv`, built with AI help from Claude) were
+(then `data/curated/ingredients_curated.csv`, now `properties_curated.csv`;
+built with AI help from Claude) were
 built before identity sign-off was finished. For the two case-study formulas,
 the sign-off sheet was therefore seeded once from that table:
 
@@ -282,7 +312,7 @@ evaporation rate constant k = 0.005 m/s, fraction of vapour reaching the
 nose = 1, Hill dose-response with exponent n = 0.5 and half-max at odour
 value 100, and 100 uncertainty draws (seed 42). Change them in
 `src/model/config.py`; vapour pressures and thresholds are edited in
-`data/curated/ingredients_curated.csv`. The Stevens law remains available
+`data/curated/properties_curated.csv`. The Stevens law remains available
 for sensitivity checks via `python -m src.cli forecast --psychophysics stevens`.
 
 The first tab is the deliverable, **"1 · Forecast"** (dominant notes over time):
@@ -381,10 +411,10 @@ ChemicalBook, supplier pages); 6 of 16 odour thresholds do (Nagata 2003,
 Symrise data sheets, Firmenich/Chapuis 2011, Leffingwell, Abraham 2012). The
 other 10 thresholds are still guesses and are flagged `guess`.
 
-`data/curated/ingredients_curated.csv` holds one row per ingredient with
-identity (CAS, PubChem CID, SMILES, MW - retrieved from PubChem on 2026-12-18),
-vapour pressure at 25 C (Pa), odour detection threshold in air (ppb v/v), and
-ordered descriptors. **Every value has its own source, confidence column**
+`data/curated/properties_curated.csv` holds one row per verified identity,
+keyed by `pubchem_cid`, with a reference name, CAS, vapour pressure at 25 C (Pa), odour detection threshold in air (ppb v/v), and
+ordered descriptors. Molecular weight and SMILES are no longer kept here;
+they come from `enrich` (`data/processed/chemical_properties.csv`). **Every value has its own source, confidence column**
 (high / medium / low / guess) **and a verified flag** (source opened or not).
 The ranges cover conflicting sources, and the bands in the plots show what
 that costs.

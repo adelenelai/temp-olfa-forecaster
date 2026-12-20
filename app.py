@@ -22,7 +22,7 @@ from src.model.forecast import (
     dose_response_points,
     ingredient_summary,
     overall_intensity,
-    load_curated,
+    load_inputs,
     run_mixture,
 )
 
@@ -47,8 +47,9 @@ def get_formulas() -> pd.DataFrame:
 
 
 @st.cache_data
-def get_curated() -> pd.DataFrame:
-    return load_curated()
+def get_curated(ingredients: tuple[str, ...]) -> pd.DataFrame:
+    """Model inputs from the pipeline: verified identity -> enriched MW -> curated properties."""
+    return load_inputs(list(ingredients))
 
 
 @st.cache_data(show_spinner="Running forecast...")
@@ -106,7 +107,7 @@ def band_figure(t, central, lo, hi, names, colours, ylog=False, title=""):
 # Sidebar
 # ---------------------------------------------------------------------------
 formulas = get_formulas()
-curated_base = get_curated()
+curated_base = get_curated(tuple(sorted(formulas["ingredient_normalized"].unique())))
 
 st.sidebar.title("Forecast settings")
 mixture_id = st.sidebar.selectbox("Mixture", sorted(formulas["mixture_id"].unique()))

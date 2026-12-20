@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from src.model.config import R, ModelConfig
-from src.model.forecast import load_curated, run_mixture
+from src.model.forecast import InputDataError, load_inputs, run_mixture
 from src.model.perception import descriptor_weights, intensity, note_intensity, odour_value
 from src.model.physics import evaporate, headspace, output_times, weight_pct_to_moles
 
@@ -108,7 +108,7 @@ def test_solvent_dilutes_headspace():
 
 
 def test_curated_table_covers_all_ingredients_with_sane_ranges():
-    cur = load_curated()
+    cur = load_inputs()
     assert len(cur) == 17
     odorants = cur[cur.role == "odorant"]
     assert (cur.vp_pa_low <= cur.vp_pa_25c).all() and (cur.vp_pa_25c <= cur.vp_pa_high).all()
@@ -119,19 +119,19 @@ def test_curated_table_covers_all_ingredients_with_sane_ranges():
 
 
 def test_run_mixture_end_to_end():
-    cur = load_curated()
+    cur = load_inputs()
     res = run_mixture("toy", ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40], cur, FAST)
     assert res.intensity.shape == (FAST.n_monte_carlo + 1, FAST.n_time_points, 3)
     assert np.all(res.intensity[..., 2] == 0)  # DPG odourless
     assert np.isfinite(res.notes).all()
-    with pytest.raises(KeyError):
+    with pytest.raises(InputDataError, match="not in the sign-off sheet"):
         run_mixture("bad", ["NOT AN INGREDIENT"], [100], cur, FAST)
 
 
 def test_overall_intensity_is_strongest_ingredient():
     from src.model.forecast import overall_intensity
 
-    res = run_mixture("toy", ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40], load_curated(), FAST)
+    res = run_mixture("toy", ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40], load_inputs(), FAST)
     tot = overall_intensity(res)
     assert tot.shape == res.intensity.shape[:2]
     assert np.allclose(tot, res.intensity.max(axis=-1))
@@ -141,7 +141,7 @@ def test_overall_intensity_is_strongest_ingredient():
 def test_dominant_note_segments_cover_time_and_follow_central_run():
     from src.model.forecast import dominant_note_segments
 
-    res = run_mixture("toy", ["LIMONENE", "HEDIONE"], [50, 50], load_curated(), FAST)
+    res = run_mixture("toy", ["LIMONENE", "HEDIONE"], [50, 50], load_inputs(), FAST)
     segs = dominant_note_segments(res)
     t = res.times_s[1:]
     assert np.isclose(segs[0][0], t[0]) and np.isclose(segs[-1][1], t[-1])
@@ -157,7 +157,7 @@ def test_dominant_note_segments_cover_time_and_follow_central_run():
 def test_dose_response_points_lie_on_curve_and_skip_solvent():
     from src.model.forecast import dose_response_points
 
-    res = run_mixture("toy", ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40], load_curated(), FAST)
+    res = run_mixture("toy", ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40], load_inputs(), FAST)
     pts = dose_response_points(res, 3600.0)
     assert list(pts["ingredient"]) == ["LIMONENE", "HEDIONE"]  # DPG (solvent) excluded
     assert np.allclose(pts["intensity"], intensity(pts["odour_value"].to_numpy(), FAST))
@@ -179,7 +179,7 @@ def test_note_colours_never_grey():
 def test_baseline_decay_monotonic_and_volatile_first():
     from src.model.baseline import run_baseline
 
-    res = run_baseline("toy", ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40], load_curated(), FAST)
+    res = run_baseline("toy", ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40], load_inputs(), FAST)
     assert (np.diff(res.moles, axis=0) <= 0).all() and (res.moles >= 0).all()
     frac = res.moles / res.moles[0]
     assert (frac[1:, 0] <= frac[1:, 1]).all()  # limonene (264 Pa) before hedione (0.21 Pa)
@@ -189,7 +189,7 @@ def test_baseline_initial_loss_rate_matches_full_model():
     from src.model.baseline import run_baseline
     from src.model.physics import weight_pct_to_moles
 
-    cur = load_curated()
+    cur = load_inputs()
     ings, w = ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40]
     base = run_baseline("toy", ings, w, cur, FAST)
     c = cur.loc[ings]
@@ -212,7 +212,7 @@ def test_fechner_zero_at_or_below_threshold():
 def test_baseline_dominant_note_is_main_descriptor_of_strongest():
     from src.model.baseline import dominant_labels, run_baseline
 
-    cur = load_curated()
+    cur = load_inputs()
     res = run_baseline("toy", ["LIMONENE", "HEDIONE", "AMBROXAN", "DPG"], [5, 40, 15, 40], cur, FAST)
     first, second = dominant_labels(res)
     for j in (1, 40, 100):
@@ -235,5 +235,5 @@ def test_note_intensity_adds_odour_values_then_one_curve():
 
 
 def test_full_model_notes_never_exceed_max():
-    res = run_mixture("toy", ["LIMONENE", "HEDIONE", "LINALOOL SYNTHETIC", "DPG"], [10, 20, 20, 50], load_curated(), FAST)
+    res = run_mixture("toy", ["LIMONENE", "HEDIONE", "LINALOOL SYNTHETIC", "DPG"], [10, 20, 20, 50], load_inputs(), FAST)
     assert res.notes.max() <= res.cfg.intensity_max

@@ -20,7 +20,7 @@ for directory in (RAW_DIR, PROCESSED_DIR, CANDIDATES_DIR):
 
 REFERENCE_DIR = DATA_DIR / "reference"
 ALIASES_FILE = REFERENCE_DIR / "aliases.csv"
-CURATED_FILE = DATA_DIR / "curated" / "ingredients_curated.csv"
+CURATED_FILE = DATA_DIR / "curated" / "properties_curated.csv"
 
 # Grade / quality words removed from a BOM name before the second PubChem
 # search ("LINALOOL SYNTHETIC" -> "linalool"). Keep this list small.
