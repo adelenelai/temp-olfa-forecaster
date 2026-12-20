@@ -56,7 +56,7 @@ def test_prefill_flags_and_keeps_human_verified():
          "match_status": "unresolved", "ingredient_type": "unknown", "review_notes": "", "reviewed_by": ""}
         for n in "ABC"
     ] + [{"ingredient_raw": "D", "ingredient_normalized": "D", "cas_number": "", "pubchem_cid": "9",
-          "match_status": "verified", "ingredient_type": "compound", "review_notes": "", "reviewed_by": "Leo"}])
+          "match_status": "verified", "ingredient_type": "compound", "review_notes": "", "reviewed_by": "Adelene"}])
     cands = pd.DataFrame({"ingredient_raw": ["A", "B"], "cid": ["1", "5"]})
     aliases = {"C": {"kind": "blend", "note": "no single identity"}}
     out = prefill_identities(overrides, _curated(), cands, aliases).set_index("ingredient_raw")
@@ -64,7 +64,7 @@ def test_prefill_flags_and_keeps_human_verified():
     assert out.loc["A", "ai_check"] == "agrees with PubChem candidate"
     assert out.loc["B", "ai_check"].startswith("DISAGREES")
     assert out.loc["C", "ai_check"].startswith("doubtful")
-    assert out.loc["D", "match_status"] == "verified" and out.loc["D", "reviewed_by"] == "Leo"
+    assert out.loc["D", "match_status"] == "verified" and out.loc["D", "reviewed_by"] == "Adelene"
 
 
 def test_registry_merge_keeps_ai_suggestions(tmp_path):

@@ -25,7 +25,7 @@ are the obvious next sources.
 | high confidence | 6 | 0 |
 | still a guess | 0 | 10 |
 
-## Assumptions pending Leo's confirmation
+## Assumptions pending Adelene's confirmation
 
 - **AUBEPINE PARA CRESOL = p-anisaldehyde** (Aubépine is the trade name for
   anisaldehyde; "para cresol" read as the p-cresol production route).
