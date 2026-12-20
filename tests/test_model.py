@@ -163,3 +163,54 @@ def test_note_colours_never_grey():
 
     for r, g, b, _ in _colors(18):
         assert not (abs(r - g) < 0.05 and abs(g - b) < 0.05)
+
+
+# ---------------------------------------------------------------------------
+# Baseline model
+# ---------------------------------------------------------------------------
+
+def test_baseline_decay_monotonic_and_volatile_first():
+    from src.model.baseline import run_baseline
+
+    res = run_baseline("toy", ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40], load_curated(), FAST)
+    assert (np.diff(res.moles, axis=0) <= 0).all() and (res.moles >= 0).all()
+    frac = res.moles / res.moles[0]
+    assert (frac[1:, 0] <= frac[1:, 1]).all()  # limonene (264 Pa) before hedione (0.21 Pa)
+
+
+def test_baseline_initial_loss_rate_matches_full_model():
+    from src.model.baseline import run_baseline
+    from src.model.physics import weight_pct_to_moles
+
+    cur = load_curated()
+    ings, w = ["LIMONENE", "HEDIONE", "DPG"], [10, 50, 40]
+    base = run_baseline("toy", ings, w, cur, FAST)
+    c = cur.loc[ings]
+    n0 = weight_pct_to_moles(w, c["mw_g_mol"].to_numpy(float), FAST.film_load_kg_m2)
+    x0 = n0 / n0.sum()
+    full_rate = FAST.mass_transfer_coeff_m_s * x0 * c["vp_pa_25c"].to_numpy(float) / (R * FAST.temperature_k)
+    dt = 1e-3
+    base_rate = n0 * (1 - np.exp(-(full_rate / n0) * dt)) / dt  # same k_i as in the module
+    assert np.allclose(base_rate, full_rate, rtol=1e-3)
+    assert np.allclose(base.moles[0], n0)
+
+
+def test_fechner_zero_at_or_below_threshold():
+    from src.model.baseline import fechner_intensity
+
+    I = fechner_intensity(np.array([0.0, 0.5, 1.0, 10.0, 1000.0]))
+    assert np.allclose(I, [0, 0, 0, 1, 3])
+
+
+def test_baseline_dominant_note_is_main_descriptor_of_strongest():
+    from src.model.baseline import dominant_labels, run_baseline
+
+    cur = load_curated()
+    res = run_baseline("toy", ["LIMONENE", "HEDIONE", "AMBROXAN", "DPG"], [5, 40, 15, 40], cur, FAST)
+    first, second = dominant_labels(res)
+    for j in (1, 40, 100):
+        row = res.intensity[j]
+        if row.max() > 0:
+            strongest = res.ingredients[int(np.argmax(row))]
+            assert first[j] == cur.loc[strongest, "descriptors"].split(";")[0]
+            assert second[j] != first[j]

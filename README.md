@@ -291,6 +291,24 @@ mass evaporated (<= 0.5 h, <= 6 h, > 6 h).
 from a triangular distribution in log10 space over the curated low / central /
 high values. Lines are the central run; bands are 5-95 % percentiles.
 
+## Baseline model (for comparison)
+
+`src/model/baseline.py` is a deliberately simpler model; the app tab
+"Baseline vs full model" puts its strongest note over time next to the full model's.
+
+- **Evaporation:** each ingredient decays on its own, `n_i(t) = n_i0 · exp(-k_i t)`
+  with `k_i = k_mt · Psat_i / (R T N0)`. At t = 0 this matches the full model's
+  rate, but the mixture's composition is frozen at the start. There is no solvent
+  effect, no enrichment of base notes and no drying out.
+- **Headspace:** `p_i = (n_i / N0) · Psat_i`.
+- **Perception:** Fechner's law, `I = log10(OV)` when OV > 1, otherwise 0. There is no saturation.
+- **Notes:** each ingredient counts only for its main (first) descriptor, so
+  notes are not summed across ingredients.
+- **No uncertainty bands:** it uses central values only.
+
+Its intensity scale differs from the full model's, so compare which note leads
+and when, not absolute strength.
+
 ## Data provenance
 
 Values were checked against sources on 2026-12-18; see
