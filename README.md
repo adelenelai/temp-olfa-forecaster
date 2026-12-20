@@ -285,9 +285,12 @@ load / k**, so absolute times are indicative; relative ordering is robust.
 half-max at OV = 100). A Stevens power law (`I = OV^0.5` above threshold) is
 available with `--psychophysics stevens`. Solvents (no threshold) give 0.
 
-**(d) Notes.** Each ingredient has 2-4 ordered descriptors; its intensity is
-split over them with rank weights 1, 0.6, 0.4, 0.25 (normalised) and summed
-per descriptor. Ingredients are classed top / heart / base by time to 50 %
+**(d) Notes.** Each ingredient has 2-4 ordered descriptors. It counts 100 %
+for its main (first) descriptor, and a note's intensity is the sum over the
+ingredients whose main descriptor it is (`descriptor_rank_weights =
+(1, 0, 0, 0)` in `config.py`). Future versions could split each ingredient's intensity across all its descriptors with weights (e.g. 1 / 0.6 / 0.4 / 0.25) instead of using the main descriptor only.
+Setting `descriptor_rank_weights = (1, 0.6, 0.4, 0.25)` already does this
+(weights normalised per ingredient). Ingredients are classed top / heart / base by time to 50 %
 mass evaporated (<= 0.5 h, <= 6 h, > 6 h).
 
 **Uncertainty.** Vapour pressures and odour thresholds are sampled 100 times (seed 42)
@@ -305,8 +308,8 @@ high values. Lines are the central run; bands are 5-95 % percentiles.
   effect, no enrichment of base notes and no drying out.
 - **Headspace:** `p_i = (n_i / N0) · Psat_i`.
 - **Perception:** Fechner's law, `I = log10(OV)` when OV > 1, otherwise 0. There is no saturation.
-- **Notes:** each ingredient counts only for its main (first) descriptor, so
-  notes are not summed across ingredients.
+- **Notes:** the strongest single ingredient's main descriptor wins; there is
+  no summing over ingredients. Both models use the main descriptor only.
 - **No uncertainty bands:** it uses central values only.
 
 Its intensity scale differs from the full model's, so compare which note leads
@@ -353,8 +356,8 @@ and requests PubChem's current SMILES property names
 - One mass-transfer coefficient, constant 25 C, no skin absorption, no
   substrate retention, no Psat(T) correction for skin temperature.
 - Each ingredient is perceived independently: no masking, synergy,
-  adaptation or mixture suppression. Summing descriptors favours notes that
-  many ingredients share (e.g. "floral" in Mixture 1).
+  adaptation or mixture suppression. Summing intensities per note favours
+  notes that many ingredients share (e.g. "floral" in Mixture 1).
 - Odour thresholds vary by orders of magnitude across methods and people;
   specific anosmias (e.g. musks, Ambroxan) are common.
 - Blends (Peach Pure) are represented by one component.

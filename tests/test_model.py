@@ -82,8 +82,15 @@ def test_hill_is_bounded():
     assert intensity(np.array([1e12]), cfg)[0] <= cfg.intensity_max
 
 
+def test_descriptor_weights_default_is_main_descriptor_only():
+    vocab, W = descriptor_weights([["citrus", "fresh"], ["floral", "citrus"], []], ModelConfig())
+    assert vocab == ["citrus", "floral"]
+    np.testing.assert_allclose(W, [[1, 0], [0, 1], [0, 0]])
+
+
 def test_descriptor_weights_sum_to_one_per_ingredient():
-    vocab, W = descriptor_weights([["citrus", "fresh"], ["floral"], []], ModelConfig())
+    cfg = ModelConfig(descriptor_rank_weights=(1.0, 0.6, 0.4, 0.25))
+    vocab, W = descriptor_weights([["citrus", "fresh"], ["floral"], []], cfg)
     assert vocab == ["citrus", "fresh", "floral"]
     assert np.allclose(W.sum(axis=1), [1, 1, 0])
     assert W[0, 0] > W[0, 1]

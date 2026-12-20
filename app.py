@@ -298,8 +298,8 @@ with tab_notes:
                      spikedash="solid", spikecolor="grey", unifiedhovertitle=dict(text="time after application"))
     st.plotly_chart(fig, width="stretch")
     st.caption("Top: the note with the highest predicted intensity at each moment and the runner-up "
-               "(grey = nothing above intensity 0.5). Bottom: each note's intensity (sum of its ingredients' "
-               "intensities, split by their descriptors), bands = 5-95 % over the uncertain vapour pressures "
+               "(grey = nothing above intensity 0.5). Bottom: each note's intensity (sum of the intensities of "
+               "the ingredients whose main descriptor is that note), bands = 5-95 % over the uncertain vapour pressures "
                "and thresholds; dashed black = overall strength (the strongest single ingredient), so you can "
                "see the fragrance fade. Hover anywhere: the vertical line and the box show the same moment in "
                "both panels.")
@@ -379,7 +379,8 @@ with tab_base:
                 f"time axis (1 s to 48 h, log-spaced).")
     st.caption("Baseline = the simplest version: each ingredient evaporates on its own at a rate set by its "
                "vapour pressure (no solvent or mixture effect), intensity = log10(odour value) above threshold, "
-               "and each ingredient counts only for its main note. Its intensity is on a different scale, so "
+               "and the note is that of the single strongest ingredient (no summing over ingredients). "
+               "Both models use each ingredient's main descriptor only. Its intensity is on a different scale, so "
                "compare which note leads and when, not absolute strength. Grey = nothing perceived. "
                "The full model assumes ideal mixing: each ingredient evaporates in proportion to its share of "
                "the liquid film (mole fraction, Raoult's law) times its vapour pressure, with no attraction or "
@@ -431,3 +432,7 @@ with tab_data:
                  width="stretch")
     st.caption("Confidence: green = high, yellow = medium, orange = low, red = guess. "
                "See data/curated/PROVENANCE.md for sources and conflicts.")
+
+st.divider()
+st.caption("**Ingredients → notes.** Each ingredient counts 100 % for its main (first) descriptor; a note's "
+           "intensity is the sum over the ingredients that share it. Future versions could split each ingredient's intensity across all its descriptors with weights (e.g. 1 / 0.6 / 0.4 / 0.25) instead of using the main descriptor only.")

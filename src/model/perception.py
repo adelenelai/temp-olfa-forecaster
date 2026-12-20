@@ -38,21 +38,27 @@ def intensity(ov: np.ndarray, cfg: ModelConfig) -> np.ndarray:
 
 
 def descriptor_weights(descriptor_lists: list[list[str]], cfg: ModelConfig) -> tuple[list[str], np.ndarray]:
-    """Return (descriptor vocabulary, weight matrix of shape (n_ingredients, n_descriptors))."""
-    vocab: list[str] = []
-    for descs in descriptor_lists:
-        for d in descs:
-            if d not in vocab:
-                vocab.append(d)
-    W = np.zeros((len(descriptor_lists), len(vocab)))
+    """Return (descriptor vocabulary, weight matrix of shape (n_ingredients, n_descriptors)).
+
+    Each ingredient's descriptors get cfg.descriptor_rank_weights by their listed
+    order, normalised to sum to 1. With the default (1, 0, 0, 0) only the main
+    (first) descriptor counts. Descriptors with zero weight everywhere are dropped.
+    """
     ranks = cfg.descriptor_rank_weights
+    pairs: list[tuple[int, str, float]] = []
     for i, descs in enumerate(descriptor_lists):
         if not descs:
             continue
         w = np.array([ranks[min(r, len(ranks) - 1)] for r in range(len(descs))], dtype=float)
         w /= w.sum()
-        for d, wi in zip(descs, w):
-            W[i, vocab.index(d)] += wi
+        pairs += [(i, d, wi) for d, wi in zip(descs, w) if wi > 0]
+    vocab: list[str] = []
+    for _, d, _ in pairs:
+        if d not in vocab:
+            vocab.append(d)
+    W = np.zeros((len(descriptor_lists), len(vocab)))
+    for i, d, wi in pairs:
+        W[i, vocab.index(d)] += wi
     return vocab, W
 
 
