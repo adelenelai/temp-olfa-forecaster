@@ -13,11 +13,16 @@ thresholds and descriptors stay curated. See load_inputs in src/model/forecast.p
 Isomers (identity_specificity in identity_overrides.csv):
   - vapour pressure is pooled with the stereo-unspecified parent CID (same InChIKey
     connectivity block), because stereoisomers share vapour pressure;
-  - odour threshold and descriptors are not pooled (enantiomers can smell
-    different). If an exact isomer has no threshold of its own, the parent's is
-    used with its range widened 10x each side and flagged;
-  - mixtures are treated as one component with product properties, flagged
-    "approximation".
+  - unspecified (racemate / stereo not given): odour threshold and descriptors are
+    POOLED over the unspecified record and every specific stereo form (e.g. (R) and
+    (S)), because the material could be any of them. Central = geometric midpoint
+    of min and max, range = min to max. If the forms' main odour words differ, the
+    descriptors are flagged for a human check;
+  - exact_isomer: odour data from that isomer only. If it has none, the parent's
+    threshold is used with its range widened 10x each side and flagged;
+  - mixture (a defined commercial blend, e.g. DPG, Hedione 10:90 cis:trans): values
+    measured on the mixture itself, never pooled with the pure forms; flagged
+    "approximation" (treated as one component).
 """
 from __future__ import annotations
 
@@ -81,6 +86,28 @@ def stereo_parent_cid(cid: int, cache_dir: Path, session: requests.Session, refr
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"cid": cid, "inchikey": key, "parent": parent}))
     return parent
+
+
+def stereo_form_cids(cid: int, cache_dir: Path, session: requests.Session, refresh: bool = False) -> list[int]:
+    """Fully stereo-defined forms of a compound: same connectivity, one component, no isotope labels."""
+    from .cas import structure_specificity
+
+    path = Path(cache_dir) / f"{cid}_stereo_forms.json"
+    if path.exists() and not refresh:
+        return json.loads(path.read_text())["forms"]
+    hit = _get(f"{PUG}/compound/fastidentity/cid/{cid}/cids/JSON?identity_type=same_connectivity", session)
+    cids = [c for c in (hit or {}).get("IdentifierList", {}).get("CID", []) if c != cid]
+    forms = []
+    if cids:
+        props = _get(f"{PUG}/compound/cid/{','.join(map(str, cids))}/property/SMILES/JSON", session)
+        for p in (props or {}).get("PropertyTable", {}).get("Properties", []):
+            smi = p.get("SMILES", "")
+            isotopic = re.search(r"\[\d+[A-Z]|\[2H\]|\[3H\]", smi)
+            if smi and not isotopic and structure_specificity(smi) == "exact_isomer":
+                forms.append(int(p["CID"]))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"cid": cid, "forms": forms}))
+    return forms
 
 
 def extract_entries(record: dict, heading: str) -> list[dict]:
@@ -226,12 +253,16 @@ def build_evidence(identities: pd.DataFrame, cache_dir: Path, refresh: bool = Fa
     for _, ing in identities.iterrows():
         cid = int(ing["pubchem_cid"])
         parent = stereo_parent_cid(cid, cache_dir, session, refresh)
+        spec = ing.get("identity_specificity")
+        forms = stereo_form_cids(cid, cache_dir, session, refresh) if spec == "unspecified" else []
         for prop, heading in HEADINGS.items():
             cids = [(cid, "own")]
             if prop == "vapour_pressure" and parent:
                 cids.append((parent, "pooled: stereo-unspecified parent"))
-            if prop != "vapour_pressure" and parent and ing.get("identity_specificity") == "exact_isomer":
+            if prop != "vapour_pressure" and parent and spec == "exact_isomer":
                 cids.append((parent, "parent (fallback only)"))
+            if prop != "vapour_pressure":
+                cids += [(f, "pooled: stereo form") for f in forms]
             for c, origin in cids:
                 rec = fetch_heading(c, heading, cache_dir, session, refresh)
                 if rec is None:
@@ -307,17 +338,21 @@ def select_properties(evidence: pd.DataFrame, identities: pd.DataFrame) -> pd.Da
     for _, ing in identities.iterrows():
         name, spec = ing["ingredient_raw"], ing.get("identity_specificity", "")
         ev = evidence[evidence["ingredient"] == name]
-        has_stereo_parent = bool((ev["origin"] != "own").any())  # a different stereo-unspecified CID exists
+        has_stereo_parent = bool((ev["origin"] == "parent (fallback only)").any())
         base_flags = ["approximation: mixture treated as one component"] if spec == "mixture" else []
         # vapour pressure: own + pooled parent
         vp = ev[ev["property"] == "vapour_pressure"]
         sel = select_numeric(vp)
         pooled = (not vp[(vp["origin"] != "own") & (vp["parse_ok"] == True)].empty)  # noqa: E712
         rows.append(_row(name, "vapour_pressure", "Pa", sel, base_flags + (["pooled with stereo-unspecified parent"] if pooled else [])))
-        # threshold: own only; exact isomer falls back to parent widened 10x
+        # threshold: unspecified pools own + stereo forms; exact isomer and mixture own only,
+        # exact isomer falls back to parent widened 10x
         th = ev[ev["property"] == "odour_threshold"]
-        sel = select_numeric(th[th["origin"] == "own"])
+        pool = th[th["origin"].isin(["own", "pooled: stereo form"])] if spec == "unspecified" else th[th["origin"] == "own"]
+        sel = select_numeric(pool)
         flags = list(base_flags)
+        if spec == "unspecified" and ((pool["origin"] == "pooled: stereo form") & (pool["parse_ok"] == True)).any():  # noqa: E712
+            flags.append("pooled over unspecified record and stereo forms")
         if sel is None and spec == "exact_isomer" and has_stereo_parent:
             sel = select_numeric(th[th["origin"] != "own"])
             flags.append("isomer-specific odour data missing")
@@ -325,15 +360,27 @@ def select_properties(evidence: pd.DataFrame, identities: pd.DataFrame) -> pd.Da
                 sel = {**sel, "low": sel["low"] / 10, "high": sel["high"] * 10}
                 flags.append("parent value used, range widened 10x each side")
         rows.append(_row(name, "odour_threshold", "ppb", sel, flags))
-        # descriptors: own only
-        de = ev[(ev["property"] == "descriptors") & (ev["origin"] == "own") & (ev["parse_ok"] == True)]  # noqa: E712
-        words = list(dict.fromkeys(w for v in de["value"] for w in str(v).split("; ") if w))
-        flags = list(base_flags)
+        # descriptors: own only, or own + stereo forms for unspecified
+        origins = ["own", "pooled: stereo form"] if spec == "unspecified" else ["own"]
+        de = ev[(ev["property"] == "descriptors") & ev["origin"].isin(origins) & (ev["parse_ok"] == True)]  # noqa: E712
+        words, desc_flags = pool_descriptors(de)
+        flags = list(base_flags) + desc_flags
         if not words and spec == "exact_isomer" and has_stereo_parent:
             flags.append("isomer-specific odour data missing")
         rows.append({"ingredient": name, "property": "descriptors", "value": "; ".join(words), "n_values": len(de),
                      "sources": "; ".join(sorted(set(de["source"].fillna("")))), "flags": "; ".join(flags)})
     return pd.DataFrame(rows)
+
+
+def pool_descriptors(de: pd.DataFrame) -> tuple[list[str], list[str]]:
+    """Distinct odour words over all rows; flag if the CIDs' main (first) words disagree."""
+    words = list(dict.fromkeys(w for v in de["value"] for w in str(v).split("; ") if w))
+    mains = {cid: str(g["value"].iloc[0]).split("; ")[0] for cid, g in de.groupby("cid", sort=False)}
+    flags = []
+    if len(set(mains.values())) > 1:
+        detail = ", ".join(f"{c}: {m}" for c, m in mains.items())
+        flags.append(f"forms disagree on main note - human check ({detail})")
+    return words, flags
 
 
 def _row(name, prop, unit, sel, flags):

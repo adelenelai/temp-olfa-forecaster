@@ -53,6 +53,26 @@ a vapour pressure cannot be higher at 25 °C than at 45 °C. HSDB 0.177 mmHg at
 Clausius–Clapeyron extrapolation of the NTP points (1 mmHg at 45 °C, 10 mmHg
 at 87.6 °C) and the 212 °C boiling point to 25 °C.
 
+## Odour data for stereo-unspecified identities
+
+Rule (Adelene, 2026-12-21): for an identity whose stereochemistry is not
+specified, odour thresholds and descriptors are pooled over the unspecified
+record and every specific stereo form; the range runs from the lowest to the
+highest value. Exception: a defined commercial blend (`mixture`) keeps the
+values measured on the blend and is not pooled with the pure forms.
+
+| ingredient | class | form-specific data | effect on the curated threshold |
+|---|---|---|---|
+| Dipentene (racemic limonene) | unspecified | (R) 200 ppb, (S) 500 ppb (Leffingwell); (R) 9,860 ppb, (S) 4,560 ppb (Abraham 2012) | none: the range 20–9,860 ppb already covers both forms; central 38 ppb (Nagata, measured on the unspecified material) kept |
+| Linalool | unspecified | (R) 9–11 ppb, (S) 35–40 ppb in air (Christoph 1983, GC-O) | none: the range 0.79–1,000 ppb already covers both forms; central 10 ppb kept |
+| Fixolide (tonalide) | unspecified | none found ((R) and (S) records in PubChem have no odour data) | none; threshold remains a guess |
+| Hedione | **mixture** (was unspecified) | isomer recognition thresholds 15–240 ppb (Leffingwell) not pooled | none: the 0.030 ppb central was measured on the 10:90 cis:trans blend (Chapuis 2011) |
+
+PubChem's automatic retrieval adds nothing here: of the stereo forms
+((R)/(S)-limonene, (R)/(S)-linalool, (R)/(S)-tonalide) only (R)-limonene has
+an odour description ("citrus odor", same main note as the unspecified
+record) and none has a threshold. No descriptor disagreement was flagged.
+
 ## Per ingredient
 
 | ingredient | vapour pressure (Pa) | odour threshold (ppb) | notes / conflicts |

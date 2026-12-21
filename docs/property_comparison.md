@@ -28,7 +28,7 @@ the auto vapour pressures where present; thresholds and descriptors stay curated
 | threshold differs > 3× from curated | 1: Linalool Synthetic |
 | threshold differs > 10× | 1: Linalool Synthetic |
 
-Evidence rows: 88; parsed: 48; entries present but not parsed: 2.
+Evidence rows: 100; parsed: 49; entries present but not parsed: 2.
 
 PubChem headings missing for the compound's own CID:
 
@@ -51,7 +51,7 @@ PubChem headings missing for the compound's own CID:
 | Ethyl Maltol | exact_isomer | 0.2 (0.03–0.3) | – (–––) | – | 20 (2–500) | – (–––) | – | sweet; caramel; fruity |  | VP: no parsable value in PubChem; ODT: no parsable value in PubChem |
 | Evernyl | exact_isomer | 0.002 (0.0005–0.01) | – (–––) | – | 1 (0.1–20) | – (–––) | – | mossy; earthy; woody |  | VP: no parsable value in PubChem; ODT: no parsable value in PubChem |
 | Fixolide | unspecified | 0.068 (0.04–0.1) | 0.0683 (0.0683–0.0683) | 1× | 1 (0.1–20) | – (–––) | – | musk; powdery; sweet; woody | musk | VP: temperature not stated; ODT: no parsable value in PubChem |
-| Hedione | unspecified | 0.21 (0.13–0.3) | – (–––) | – | 0.03 (0.01–15) | – (–––) | – | floral; jasmine; fresh; citrus |  | VP: no parsable value in PubChem; ODT: no parsable value in PubChem |
+| Hedione | mixture | 0.21 (0.13–0.3) | – (–––) | – | 0.03 (0.01–15) | – (–––) | – | floral; jasmine; fresh; citrus |  | VP: approximation: mixture treated as one component; no parsable value in PubChem; ODT: approximation: mixture treated as one component; no parsable value in PubChem |
 | Hexyl Salicylate | exact_isomer | 0.077 (0.04–0.2) | – (–––) | – | 50 (5–500) | – (–––) | – | green; floral; balsamic |  | VP: no parsable value in PubChem; ODT: no parsable value in PubChem |
 | Limonene | exact_isomer | 264 (190–290) | 224 (190–264) | 0.85× | 38 (20–9.86e+03) | – (–––) | – | citrus; fresh; terpenic | citrus | VP: pooled with stereo-unspecified parent; ODT: isomer-specific odour data missing; no parsable value in PubChem; structure: same connectivity as DIPENTENE |
 | Linalool Synthetic | unspecified | 21 (18–27) | 21.1 (21–21.2) | 1× | 10 (0.79–1e+03) | 1e+03 (1e+03–1e+03) | 1e+02× | floral; fresh; citrus; woody | citrus; lavender; floral; camphoraceous; terpenic; spicy; woody; fresh |  |

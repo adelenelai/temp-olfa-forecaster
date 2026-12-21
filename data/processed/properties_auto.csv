@@ -19,7 +19,7 @@ DIMETHYL BENZYL CARBINYL ACETATE,odour_threshold,ppb,0,no parsable value in PubC
 DIMETHYL BENZYL CARBINYL ACETATE,descriptors,,0,,,,,,
 DIPENTENE,vapour_pressure,Pa,1,estimated values only,,Hazardous Substances Data Bank (HSDB),206.6491,206.6491,206.6491
 DIPENTENE,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
-DIPENTENE,descriptors,,1,,citrus,Hazardous Substances Data Bank (HSDB),,,
+DIPENTENE,descriptors,,2,,citrus,Hazardous Substances Data Bank (HSDB),,,
 DPG,vapour_pressure,Pa,1,approximation: mixture treated as one component; estimated values only,,Hazardous Substances Data Bank (HSDB),3.99966,3.99966,3.99966
 DPG,odour_threshold,ppb,0,approximation: mixture treated as one component; no parsable value in PubChem,,,,,
 DPG,descriptors,,1,approximation: mixture treated as one component,odourless,Hazardous Substances Data Bank (HSDB),,,
@@ -32,9 +32,9 @@ EVERNYL,descriptors,,0,,,,,,
 FIXOLIDE,vapour_pressure,Pa,2,temperature not stated,,"Haz-Map, Information on Hazardous Chemicals and Occupational Diseases; Hazardous Substances Data Bank (HSDB)",0.06826086400000002,0.068260864,0.06826086400000002
 FIXOLIDE,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
 FIXOLIDE,descriptors,,1,,musk,Hazardous Substances Data Bank (HSDB),,,
-HEDIONE,vapour_pressure,Pa,0,no parsable value in PubChem,,,,,
-HEDIONE,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
-HEDIONE,descriptors,,0,,,,,,
+HEDIONE,vapour_pressure,Pa,0,approximation: mixture treated as one component; no parsable value in PubChem,,,,,
+HEDIONE,odour_threshold,ppb,0,approximation: mixture treated as one component; no parsable value in PubChem,,,,,
+HEDIONE,descriptors,,0,approximation: mixture treated as one component,,,,,
 HEXYL SALICYLATE,vapour_pressure,Pa,0,no parsable value in PubChem,,,,,
 HEXYL SALICYLATE,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
 HEXYL SALICYLATE,descriptors,,0,,,,,,

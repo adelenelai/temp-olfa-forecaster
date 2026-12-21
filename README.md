@@ -76,13 +76,23 @@ For each verified identity, this command fetches the PubChem PUG-View sections
 **Isomers.** `identity_specificity` in `identity_overrides.csv` is one of:
 - `exact_isomer`: the structure, including any stereochemistry, is fully defined;
 - `unspecified`: racemate, or stereochemistry not given;
-- `mixture`.
+- `mixture`: a defined commercial blend (DPG, Hedione 10:90 cis:trans, Peach Pure).
 
 Vapour pressure is pooled with the stereo-unspecified parent CID, because
-stereoisomers share it. Odour data are not pooled. If an exact isomer has no
-odour threshold of its own, the parent's is used, with the range widened 10×
-each side and a flag. Mixtures are treated as one component and flagged as an
-approximation.
+stereoisomers share it. Odour data depend on the class:
+- `unspecified`: the material could be any stereo form, so odour thresholds
+  and descriptors are **pooled** over the unspecified record and every fully
+  defined stereo form (e.g. (R)- and (S)-limonene; isotope-labelled records
+  excluded). Central = geometric midpoint of min and max, range = min to max.
+  If the forms' main odour words differ, the descriptors are flagged
+  "forms disagree on main note - human check".
+- `mixture`: values measured on the blend itself; never pooled with the pure
+  forms. Treated as one component and flagged as an approximation.
+- `exact_isomer`: that isomer's own data. If it has no threshold, the
+  parent's is used, with the range widened 10× each side and a flag.
+
+The same rule is applied by hand to the curated thresholds the model uses;
+see `data/curated/PROVENANCE.md`.
 
 **RDKit** is used only to standardise structures (largest fragment, neutral,
 canonical), give a connectivity key for spotting stereoisomers, and run

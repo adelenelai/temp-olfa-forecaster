@@ -37,7 +37,11 @@ DIMETHYL BENZYL CARBINYL ACETATE,9024,own,descriptors,False,,,,,,,,,,,,2026-12-2
 DIPENTENE,22311,own,vapour_pressure,True,1.55,mmHg,206.6491,Pa,,,measured,"Haz-Map, Information on Hazardous Chemicals and Occupational Diseases",,,1.55 [mmHg],2026-12-21T06:18:46+00:00,True
 DIPENTENE,22311,own,vapour_pressure,True,1.55,mm Hg,206.6491,Pa,25.0,,estimated,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/1809,"Boublik, T., Fried, V., and Hala, E., The Vapour Pressures of Pure Substances. Second Revised Edition. Amsterdam: Elsevier, 1984.",1.55 mm Hg at 25 °C /extrapolated/,2026-12-21T06:18:46+00:00,True
 DIPENTENE,22311,own,odour_threshold,False,,,,,,,,,,,,2026-12-21T06:18:47+00:00,False
+DIPENTENE,439250,pooled: stereo form,odour_threshold,False,,,,,,,,,,,,2026-12-21T07:51:29+00:00,False
+DIPENTENE,440917,pooled: stereo form,odour_threshold,False,,,,,,,,,,,,2026-12-21T06:19:06+00:00,False
 DIPENTENE,22311,own,descriptors,True,citrus,,,,,,measured,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/1809,"O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Cambridge, UK:  Royal Society of Chemistry, 2013., p. 102",Pleasant lemon-like,2026-12-21T06:18:47+00:00,True
+DIPENTENE,439250,pooled: stereo form,descriptors,False,,,,,,,,,,,,2026-12-21T07:51:30+00:00,False
+DIPENTENE,440917,pooled: stereo form,descriptors,True,citrus,,,,,,measured,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/4186,"Lewis, R.J. Sr. (ed) Sax's Dangerous Properties of Industrial Materials. 12th Edition. Wiley-Interscience, Wiley & Sons, Inc. Hoboken, NJ. 2012., p. V4: 2741",Citrus odor,2026-12-21T06:19:06+00:00,True
 DPG,8087,own,vapour_pressure,True,0.03,mmHg,3.99966,Pa,,,measured,"Haz-Map, Information on Hazardous Chemicals and Occupational Diseases",,,0.03 [mmHg],2026-12-21T06:18:49+00:00,True
 DPG,8087,own,vapour_pressure,True,0.03,mm Hg,3.99966,Pa,25.0,,estimated,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/2854,"Weast RC; CRC Handbook of Chemistry and Physics 66th edition, Boca Raton, FL: CRC Press p. D-202 (1985)",VP: 0.03 mm Hg at 25 °C (extrapolated),2026-12-21T06:18:49+00:00,True
 DPG,8087,own,vapour_pressure,True,1.0,mm Hg,133.322,Pa,73.8,,measured,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/2854,"Lewis, R.J. Sr. (ed) Sax's Dangerous Properties of Industrial Materials. 12th Edition. Wiley-Interscience, Wiley & Sons, Inc. Hoboken, NJ. 2012., p. 3456",VP: 1 mm Hg at 73.8 °C,2026-12-21T06:18:49+00:00,True
@@ -52,7 +56,11 @@ EVERNYL,78435,own,descriptors,False,,,,,,,,,,,,2026-12-21T06:18:55+00:00,False
 FIXOLIDE,89440,own,vapour_pressure,True,0.000512,mmHg,0.068260864,Pa,,,measured,"Haz-Map, Information on Hazardous Chemicals and Occupational Diseases",,,0.000512 [mmHg],2026-12-21T06:18:57+00:00,True
 FIXOLIDE,89440,own,vapour_pressure,True,0.0005120000000000001,mm Hg,0.06826086400000002,Pa,,,measured,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/7515,"PMID:10630703 Balk F, Ford RA; Toxicol Lett 111: 57-79 (1999)","5.12X10-4 mm Hg, temp not specified",2026-12-21T06:18:57+00:00,True
 FIXOLIDE,89440,own,odour_threshold,False,,,,,,,,,,,,2026-12-21T06:18:57+00:00,False
+FIXOLIDE,1427577,pooled: stereo form,odour_threshold,False,,,,,,,,,,,,2026-12-21T07:51:32+00:00,False
+FIXOLIDE,1427578,pooled: stereo form,odour_threshold,False,,,,,,,,,,,,2026-12-21T07:51:33+00:00,False
 FIXOLIDE,89440,own,descriptors,True,musk,,,,,,measured,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/7515,"Perring KD; Perfumes. Kirk-Othmer Encyclopedia of Chemical Technology. (1999-2017). New York, NY: John Wiley & Sons. Online Posting Date: 15 Jun 2016",Odor type: musk,2026-12-21T06:18:58+00:00,True
+FIXOLIDE,1427577,pooled: stereo form,descriptors,False,,,,,,,,,,,,2026-12-21T07:51:33+00:00,False
+FIXOLIDE,1427578,pooled: stereo form,descriptors,False,,,,,,,,,,,,2026-12-21T07:51:34+00:00,False
 HEDIONE,102861,own,vapour_pressure,False,,,,,,,,,,,,2026-12-21T06:18:59+00:00,False
 HEDIONE,102861,own,odour_threshold,False,,,,,,,,,,,,2026-12-21T06:19:00+00:00,False
 HEDIONE,102861,own,descriptors,False,,,,,,,,,,,,2026-12-21T06:19:01+00:00,False
@@ -77,10 +85,14 @@ LINALOOL SYNTHETIC,6549,own,vapour_pressure,True,0.159,mm Hg,21.198198,Pa,23.5,,
 LINALOOL SYNTHETIC,6549,own,vapour_pressure,True,21.0,Pa,21.0,Pa,25.0,,measured,ILO-WHO International Chemical Safety Cards (ICSCs),https://chemicalsafety.ilo.org/dyn/icsc/showcard.display?p_card_id=0912,,"Vapor pressure, Pa at 25 °C: 21",2026-12-21T06:19:08+00:00,True
 LINALOOL SYNTHETIC,6549,own,odour_threshold,True,1.0,ppm,1000.0,ppb,,air,measured,"Haz-Map, Information on Hazardous Chemicals and Occupational Diseases",,,Odor Threshold Low: 1.0 [ppm],2026-12-21T06:19:08+00:00,True
 LINALOOL SYNTHETIC,6549,own,odour_threshold,True,1.0,ppm,1000.0,ppb,,air,measured,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/645,"Organization for Economic Cooperation and Development; Screening Information Data Set for LINALOOL (78-70-6) p.15 (March 2002). Available from, as of July 15, 2008: https://www.chem.unep.ch/irptc/sids/OECDSIDS/sidspub.html",... Nasal pungency ... with a threshold of ~ 320 ppm ... Olfactory threshold ... at about 1 ppm.,2026-12-21T06:19:08+00:00,True
+LINALOOL SYNTHETIC,67179,pooled: stereo form,odour_threshold,False,,,,,,,,,,,,2026-12-21T07:51:36+00:00,False
+LINALOOL SYNTHETIC,443158,pooled: stereo form,odour_threshold,False,,,,,,,,,,,,2026-12-21T07:51:37+00:00,False
 LINALOOL SYNTHETIC,6549,own,descriptors,True,citrus; lavender,,,,,,measured,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/645,"Lewis, R.J. Sr. (ed) Sax's Dangerous Properties of Industrial Materials. 12th Edition. Wiley-Interscience, Wiley & Sons, Inc. Hoboken, NJ. 2012., p. 2742",Odor similar to that of bergamot oil and French lavender,2026-12-21T06:19:09+00:00,True
 LINALOOL SYNTHETIC,6549,own,descriptors,True,floral; camphoraceous; terpenic,,,,,,measured,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/645,"Burdock, G.A. (ed.). Fenaroli's Handbook of Flavor     Ingredients. 5th ed.Boca Raton, FL 2005, p. 1028",Typical floral odor free from camphoraceous and terpenic notes,2026-12-21T06:19:09+00:00,True
 LINALOOL SYNTHETIC,6549,own,descriptors,True,floral; spicy; woody,,,,,,measured,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/645,"Furia, T.E. (ed.). CRC Handbook of Food Additives. 2nd ed. Volume 2. Boca Raton, Florida: CRC Press, Inc., 1980., p. 283","Floral, spicy, wood odor",2026-12-21T06:19:09+00:00,True
 LINALOOL SYNTHETIC,6549,own,descriptors,True,floral; fresh,,,,,,measured,Hazardous Substances Data Bank (HSDB),https://pubchem.ncbi.nlm.nih.gov/source/hsdb/645,"Ferreira V, Lopez R, ed; Flavour Science. Proceedings from XIII Weurman Flavour Research Symposium. Waltham, MA: Elsevier Inc., p. 201 (2014)",Flowery-fresh odor and reminiscent of Lily of the Valley,2026-12-21T06:19:09+00:00,True
+LINALOOL SYNTHETIC,67179,pooled: stereo form,descriptors,False,,,,,,,,,,,,2026-12-21T07:51:38+00:00,False
+LINALOOL SYNTHETIC,443158,pooled: stereo form,descriptors,False,,,,,,,,,,,,2026-12-21T07:51:38+00:00,False
 PEACH PURE,7714,own,vapour_pressure,False,,,,,,,,,,,,2026-12-21T06:19:10+00:00,False
 PEACH PURE,7714,own,odour_threshold,False,,,,,,,,,,,,2026-12-21T06:19:11+00:00,False
 PEACH PURE,7714,own,descriptors,False,,,,,,,,,,,,2026-12-21T06:19:12+00:00,False

@@ -89,3 +89,39 @@ def test_registry_merge_keeps_identity_specificity(tmp_path):
                    "reviewed_by": "Adelene", "identity_specificity": "exact_isomer"}]).to_csv(path, index=False)
     create_override_template(reg, path)
     assert pd.read_csv(path, dtype=str).iloc[0]["identity_specificity"] == "exact_isomer"
+
+
+def _ev_rows():
+    """Evidence for one ingredient: own record + two stereo forms, thresholds in ppb and descriptors."""
+    rows = []
+    for cid, origin, ppb, words in [(1, "own", 40.0, "citrus"), (2, "pooled: stereo form", 200.0, "citrus"),
+                                    (3, "pooled: stereo form", 9860.0, "pine; citrus")]:
+        rows.append({"ingredient": "X", "cid": cid, "origin": origin, "property": "odour_threshold", "parse_ok": True,
+                     "value_converted": ppb, "temperature_C": None, "medium": "air", "measured_or_estimated": "measured",
+                     "source": f"s{cid}", "heading_present": True})
+        rows.append({"ingredient": "X", "cid": cid, "origin": origin, "property": "descriptors", "parse_ok": True,
+                     "value": words, "source": f"s{cid}", "heading_present": True})
+    return pd.DataFrame(rows)
+
+
+@pytest.mark.parametrize("spec,central,low,high", [
+    ("unspecified", math.sqrt(40 * 9860), 40, 9860),   # pooled over own + both forms
+    ("mixture", 40, 40, 40),                           # defined blend: own values only
+    ("exact_isomer", 40, 40, 40),                      # unchanged: own values only
+])
+def test_threshold_pooling_by_specificity(spec, central, low, high):
+    from src.properties import select_properties
+    ids = pd.DataFrame([{"ingredient_raw": "X", "identity_specificity": spec}])
+    out = select_properties(_ev_rows(), ids).set_index("property").loc["odour_threshold"]
+    assert out["central"] == pytest.approx(central) and out["low"] == low and out["high"] == high
+
+
+def test_descriptor_disagreement_flag():
+    from src.properties import select_properties
+    ids = pd.DataFrame([{"ingredient_raw": "X", "identity_specificity": "unspecified"}])
+    d = select_properties(_ev_rows(), ids).set_index("property").loc["descriptors"]
+    assert "forms disagree on main note - human check" in d["flags"]
+    assert d["value"] == "citrus; pine"
+    ids["identity_specificity"] = "exact_isomer"
+    d = select_properties(_ev_rows(), ids).set_index("property").loc["descriptors"]
+    assert d["value"] == "citrus" and "disagree" not in d["flags"]
