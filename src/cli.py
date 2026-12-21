@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from pathlib import Path
 
 import pandas as pd
 
@@ -34,42 +35,33 @@ logger = logging.getLogger(__name__)
 # Ingestion
 # ---------------------------------------------------------------------
 
+def _paths(args) -> dict:
+    """Pipeline file locations; --workdir puts all of them in one separate folder (e.g. for a demo BOM)."""
+    names = {"formulas": config.FORMULAS_FILE, "registry": config.REGISTRY_FILE,
+             "overrides": config.OVERRIDES_FILE, "validation": config.VALIDATION_FILE,
+             "candidates_dir": config.CANDIDATES_DIR}
+    workdir = getattr(args, "workdir", None)
+    if not workdir:
+        return names
+    w = Path(workdir)
+    w.mkdir(parents=True, exist_ok=True)
+    return {k: (w if k == "candidates_dir" else w / v.name) for k, v in names.items()}
+
+
 def cmd_ingest(args):
-
+    paths = _paths(args)
     formulas = load_formulas(args.input)
-
-    report = validate_formulas(
-        formulas,
-        tolerance=args.tolerance,
-    )
-
-    formulas.to_csv(
-        config.FORMULAS_FILE,
-        index=False,
-    )
-
+    report = validate_formulas(formulas, tolerance=args.tolerance)
+    formulas.to_csv(paths["formulas"], index=False)
     registry = build_registry(formulas)
-
-    registry.to_csv(
-        config.REGISTRY_FILE,
-        index=False,
-    )
-
-    create_override_template(
-        registry,
-        config.OVERRIDES_FILE,
-    )
-
-    save_validation_report(
-        report,
-        config.VALIDATION_FILE,
-    )
+    registry.to_csv(paths["registry"], index=False)
+    create_override_template(registry, paths["overrides"])
+    save_validation_report(report, paths["validation"])
 
     print(f"Saved {len(formulas)} formula rows.")
-    print(f"Saved {len(registry)} unique ingredients.")
+    print(f"Saved {len(registry)} unique ingredients ({int((formulas['input_type'] == 'cas').sum())} rows given as CAS).")
     print(f"Validation valid: {report['is_valid']}")
     print(f"Mixture totals: {report['mixture_totals_weight_pct']}")
-
     if report["issues"]:
         print(f"Validation issues: {report['issues']}")
 
@@ -79,37 +71,22 @@ def cmd_ingest(args):
 # ---------------------------------------------------------------------
 
 def cmd_resolve(args):
+    from .resolution import suggest_specificity
 
-    if not config.REGISTRY_FILE.exists():
-        raise FileNotFoundError(
-            f"Ingredient registry not found: {config.REGISTRY_FILE}. "
-            "Run ingest first."
-        )
-
-    registry = pd.read_csv(
-        config.REGISTRY_FILE,
-        dtype=str,
-    ).fillna("")
-
+    paths = _paths(args)
+    if not paths["registry"].exists():
+        raise FileNotFoundError(f"Ingredient registry not found: {paths['registry']}. Run ingest first.")
+    registry = pd.read_csv(paths["registry"], dtype=str).fillna("")
     pubchem_df, scento_df, logs_df = resolve_ingredients(registry)
-
-    save_resolution_outputs(
-        pubchem_df,
-        scento_df,
-        logs_df,
-    )
+    save_resolution_outputs(pubchem_df, scento_df, logs_df, paths["candidates_dir"])
+    n = suggest_specificity(paths["overrides"], pubchem_df)
 
     print("\nIdentity resolution completed.")
     print(f"Ingredients processed: {len(logs_df)}")
     print(f"PubChem candidates: {len(pubchem_df)}")
     print(f"Scento candidates: {len(scento_df)}")
-
-    print(f"\nPubChem candidates: {config.CANDIDATES_FILE}")
-    print(
-        "Scento candidates: "
-        f"{config.CANDIDATES_DIR / 'scento_candidates.csv'}"
-    )
-    print(f"Resolution log: {config.SEARCH_LOG_FILE}")
+    print(f"Specificity suggestions written to the sign-off sheet: {n}")
+    print(f"Outputs in: {paths['candidates_dir']}")
 
 
 # ---------------------------------------------------------------------
@@ -290,6 +267,7 @@ def main():
         help="Allowed deviation from 100 percent formulation weight.",
     )
 
+    ingest_parser.add_argument("--workdir", help="Write all ingest outputs to this folder instead of data/processed.")
     ingest_parser.set_defaults(func=cmd_ingest)
 
     # Resolve command
@@ -298,6 +276,7 @@ def main():
         help="Search PubChem and Scento for ingredient candidates.",
     )
 
+    resolve_parser.add_argument("--workdir", help="Read the registry from, and write all outputs to, this folder.")
     resolve_parser.set_defaults(func=cmd_resolve)
 
     # Enrich command

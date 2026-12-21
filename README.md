@@ -161,6 +161,37 @@ names that no rule resolves. A commented placeholder in
 PubChem PUG REST documentation:
 https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest
 
+### CAS input
+
+A BOM row gives either an ingredient name or a CAS number in the
+`Ingredient` column (or in an optional `CAS` column when `Ingredient` is
+empty), never both. Rules (`src/cas.py`):
+
+- **Detection:** a cell matching `NNNNNNN-NN-R` (2-7, 2, 1 digits) is a CAS.
+- **Checksum:** the other digits, right to left, times 1, 2, 3, ...; the
+  sum mod 10 must equal the last digit (7732-18-5: 105 -> 5). A wrong check
+  digit is reported in `validation_report.json` as `invalid_cas_checksum`,
+  gets `match_status = invalid_cas_checksum` in the sign-off sheet, and is
+  **not looked up**. The other rows carry on.
+- **Lookup:** a valid CAS is searched in PubChem (route `cas`). Every CID
+  returned is kept as a candidate. Not found: "valid CAS format, not found in
+  PubChem" (often a natural extract, or a deleted number).
+- **Does the CAS give the specific isomer?** Not always. Each candidate's
+  PubChem structure is graded with RDKit: `exact_isomer` (all stereo
+  defined, or none), `unspecified` (e.g. 138-86-3 limonene) or `mixture`
+  (several components, e.g. 25265-71-8 DPG). The grade is written to the
+  sign-off sheet as `identity_specificity_suggested`: a suggestion only,
+  nothing is verified automatically.
+- **No single structure** (mixture record, extract): "no single identity -
+  human must choose representative molecule", as for Peach Pure.
+
+Try it without touching the case-study files:
+
+```bash
+python -m src.cli ingest --input data/raw/example_cas_bom.xlsx --workdir /tmp/cas_demo
+python -m src.cli resolve --workdir /tmp/cas_demo
+```
+
 ### 3. Review candidate identities
 
 Open `data/candidates/pubchem_candidates.csv`. For each ingredient, inspect:

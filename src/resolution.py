@@ -19,6 +19,7 @@ from .config import (
     CANDIDATES_DIR,
     SEARCH_LOG_FILE,
 )
+from .cas import NO_SINGLE_IDENTITY_NOTE, NOT_FOUND_NOTE, INVALID_CAS_NOTE, cas_checksum_ok, structure_specificity
 from .pubchem import PubChemClient
 
 
@@ -45,6 +46,11 @@ PUBCHEM_DELAY = 0.3
 # An alias row of kind "blend" means there is no single identity: PubChem is
 # not searched and the Scento fallback is used. All results stay
 # "unreviewed" candidates for human sign-off.
+#
+# CAS input (BOM cell is a CAS number, see src/cas.py): one route, "cas".
+# An invalid checksum is not searched. Every CID PubChem returns for the CAS
+# is kept as a candidate, with its structure graded exact_isomer /
+# unspecified / mixture. No Scento fallback for CAS input.
 
 
 def clean_name(name: str, grade_words=GRADE_WORDS) -> str:
@@ -305,18 +311,25 @@ def search_pubchem_material(
 
     ingredient_name = ingredient["ingredient_normalized"]
     aliases = aliases if aliases is not None else {}
+    cas = str(ingredient.get("cas_number") or "").strip()
 
     alias = aliases.get(ingredient_name.upper(), {})
-    if alias.get("kind") == "blend":
+    if not cas and alias.get("kind") == "blend":
         return [], "blend_no_single_identity", ""
 
     # A failure here is a search failure and is handled by the caller.
     cids, route, search_term = [], "none", ""
-    for route_name, term in search_routes(ingredient_name, aliases):
-        cids = client.search_name(term)
-        if cids:
-            route, search_term = route_name, term
-            break
+    if cas:
+        if not cas_checksum_ok(cas):
+            return [], "cas_invalid_not_searched", cas
+        cids = client.search_name(cas)  # all CIDs are kept
+        route, search_term = ("cas" if cids else "cas_not_found"), cas
+    else:
+        for route_name, term in search_routes(ingredient_name, aliases):
+            cids = client.search_name(term)
+            if cids:
+                route, search_term = route_name, term
+                break
 
     # --- PLACEHOLDER: AI-assisted resolution via the Anthropic API (not implemented) ---
     # Where: here, only when every rules-based route above found no CID.
@@ -350,7 +363,8 @@ def search_pubchem_material(
             "search_route": route,
             "cid": cid,
             "source": "pubchem",
-            "cas_number": None,
+            "cas_number": cas or None,
+            "structure_specificity": "",
             "molecular_formula": None,
             "molecular_weight": None,
             "iupac_name": None,
@@ -385,6 +399,7 @@ def search_pubchem_material(
                     ),
                     "property_status": "retrieved",
                 })
+                candidate["structure_specificity"] = structure_specificity(candidate["isomeric_smiles"])
             else:
                 candidate["property_status"] = "no_property_record"
 
@@ -414,7 +429,40 @@ def search_pubchem_material(
 
         candidates.append(candidate)
 
+    if route == "cas" and not any(c["structure_specificity"] in ("exact_isomer", "unspecified") for c in candidates):
+        route = "cas_no_single_identity"
+
     return candidates, route, search_term
+
+
+ROUTE_NOTES = {
+    "cas_invalid_not_searched": INVALID_CAS_NOTE,
+    "cas_not_found": NOT_FOUND_NOTE,
+    "cas_no_single_identity": NO_SINGLE_IDENTITY_NOTE,
+    "blend_no_single_identity": NO_SINGLE_IDENTITY_NOTE,
+}
+
+
+def suggest_specificity(overrides_file: str | Path, candidates: pd.DataFrame) -> int:
+    """Write identity_specificity_suggested into the sign-off sheet (a suggestion only).
+
+    Uses the structure grade of each ingredient's PubChem candidates; if
+    candidates disagree, the suggestion lists them. Never changes match_status.
+    Returns the number of rows given a suggestion.
+    """
+    path = Path(overrides_file)
+    if not path.exists() or candidates.empty or "structure_specificity" not in candidates:
+        return 0
+    ov = pd.read_csv(path, dtype=str).fillna("")
+    grades = (candidates[candidates["structure_specificity"].fillna("") != ""]
+              .groupby("ingredient_raw")["structure_specificity"]
+              .agg(lambda s: " / ".join(sorted(set(s)))))
+    if "identity_specificity_suggested" not in ov:
+        ov["identity_specificity_suggested"] = ""
+    hit = ov["ingredient_raw"].isin(grades.index)
+    ov.loc[hit, "identity_specificity_suggested"] = ov.loc[hit, "ingredient_raw"].map(grades)
+    ov.to_csv(path, index=False)
+    return int(hit.sum())
 
 
 # ---------------------------------------------------------------------
@@ -423,6 +471,7 @@ def search_pubchem_material(
 
 def resolve_ingredients(
     registry: pd.DataFrame,
+    pubchem_client: PubChemClient | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
     Resolve formulation ingredients.
@@ -450,7 +499,7 @@ def resolve_ingredients(
         len(ingredients),
     )
 
-    pubchem_client = PubChemClient()
+    pubchem_client = pubchem_client or PubChemClient()
     aliases = load_aliases()
 
     scento_session = requests.Session()
@@ -507,6 +556,8 @@ def resolve_ingredients(
             pubchem_status = (
                 "candidates_found"
                 if current_pubchem_candidates
+                else "not_searched_invalid_cas"
+                if pubchem_route == "cas_invalid_not_searched"
                 else "no_candidates"
             )
 
@@ -525,7 +576,10 @@ def resolve_ingredients(
         # 2. Scento fallback
         # -------------------------------------------------------------
 
-        if pubchem_status == "no_candidates":
+        if pubchem_route.startswith("cas"):
+            scento_status = "not_applicable_cas_input"
+
+        elif pubchem_status == "no_candidates":
 
             try:
                 current_scento_candidates = search_scento_material(
@@ -573,6 +627,7 @@ def resolve_ingredients(
                 current_pubchem_candidates
             ),
             "pubchem_error": pubchem_error,
+            "review_note": ROUTE_NOTES.get(pubchem_route, ""),
             "scento_status": scento_status,
             "scento_candidate_count": len(
                 current_scento_candidates
@@ -603,31 +658,23 @@ def save_resolution_outputs(
     pubchem_df: pd.DataFrame,
     scento_df: pd.DataFrame,
     logs_df: pd.DataFrame,
+    out_dir: str | Path | None = None,
 ) -> None:
-    """Save resolution results to the configured output files."""
+    """Save resolution results to the configured output files (or to out_dir)."""
 
-    CANDIDATES_DIR.mkdir(parents=True, exist_ok=True)
+    folder = Path(out_dir) if out_dir else CANDIDATES_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    candidates_file = folder / CANDIDATES_FILE.name
+    scento_file = folder / "scento_candidates.csv"
+    log_file = folder / SEARCH_LOG_FILE.name
 
-    pubchem_df.to_csv(
-        CANDIDATES_FILE,
-        index=False,
-    )
+    pubchem_df.to_csv(candidates_file, index=False)
+    scento_df.to_csv(scento_file, index=False)
+    logs_df.to_csv(log_file, index=False)
 
-    scento_file = CANDIDATES_DIR / "scento_candidates.csv"
-
-    scento_df.to_csv(
-        scento_file,
-        index=False,
-    )
-
-    logs_df.to_csv(
-        SEARCH_LOG_FILE,
-        index=False,
-    )
-
-    logger.info("Saved PubChem candidates: %s", CANDIDATES_FILE)
+    logger.info("Saved PubChem candidates: %s", candidates_file)
     logger.info("Saved Scento candidates: %s", scento_file)
-    logger.info("Saved resolution log: %s", SEARCH_LOG_FILE)
+    logger.info("Saved resolution log: %s", log_file)
 
 
 # ---------------------------------------------------------------------

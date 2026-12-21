@@ -7,6 +7,8 @@ from typing import Any
 
 import pandas as pd
 
+from .cas import cas_checksum_ok, is_cas
+
 REQUIRED_COLUMNS = {"ingredient", "weight_percentage"}
 
 
@@ -38,6 +40,11 @@ def load_formulas(filepath: str | Path) -> pd.DataFrame:
                 f"Worksheet '{sheet_name}' is missing columns: {sorted(missing)}"
             )
 
+        # Each row gives a name OR a CAS number: in the ingredient cell, or in
+        # an optional "cas" column when the ingredient cell is empty.
+        if "cas" in df.columns:
+            empty = df["ingredient"].isna() | (df["ingredient"].astype(str).str.strip() == "")
+            df.loc[empty, "ingredient"] = df.loc[empty, "cas"]
         out = df[["ingredient", "weight_percentage"]].copy()
         out = out.rename(columns={
             "ingredient": "ingredient_raw",
@@ -48,13 +55,15 @@ def load_formulas(filepath: str | Path) -> pd.DataFrame:
         out["mixture_id"] = sheet_name
         out["ingredient_raw"] = out["ingredient_raw"].map(normalize_ingredient)
         out["ingredient_normalized"] = out["ingredient_raw"]
+        out["input_type"] = out["ingredient_raw"].map(lambda v: "cas" if is_cas(v) else "name")
+        out["cas_number"] = out["ingredient_raw"].where(out["input_type"] == "cas", "")
         out["weight_pct"] = pd.to_numeric(out["weight_pct"], errors="coerce")
         frames.append(out)
 
     result = pd.concat(frames, ignore_index=True)
     return result[
         ["mixture_id", "ingredient_raw", "ingredient_normalized",
-         "weight_pct", "source_sheet", "source_row"]
+         "weight_pct", "input_type", "cas_number", "source_sheet", "source_row"]
     ]
 
 
@@ -73,6 +82,13 @@ def validate_formulas(df: pd.DataFrame, tolerance: float = 0.01) -> dict:
     negative = df[df["weight_pct"] < 0]
     for idx in negative.index:
         issues.append({"type": "negative_weight", "row_index": int(idx)})
+
+    if "cas_number" in df.columns:
+        for idx, row in df[df["cas_number"].fillna("") != ""].iterrows():
+            if not cas_checksum_ok(row["cas_number"]):
+                issues.append({"type": "invalid_cas_checksum", "row_index": int(idx),
+                               "mixture_id": str(row["mixture_id"]), "cas_number": row["cas_number"],
+                               "note": "invalid CAS checksum (likely typo); not looked up"})
 
     duplicates = (
         df[df.duplicated(["mixture_id", "ingredient_normalized"], keep=False)]
