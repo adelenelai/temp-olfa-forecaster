@@ -1,7 +1,7 @@
 
 # Temporal Olfactory Forecaster — Chemical Enrichment MVP
 
-A reproducible starter codebase for ingesting Givaudan's two formula worksheets,
+A reproducible starter codebase for ingesting the task's two formula worksheets,
 normalising ingredient records, querying PubChem for candidate identities, and
 retrieving molecular properties **only after a human has approved an identity**.
 
