@@ -1,9 +1,10 @@
 """End-to-end forecast: formula -> evaporation -> headspace -> intensity -> notes.
 
-Uncertainty: vapour pressures and odour thresholds are sampled (Monte Carlo)
-from a triangular distribution in log10 space spanning the curated low /
-central / high values. A deterministic "central" run uses the central values.
-Bands are percentiles over the Monte Carlo runs.
+Uncertainty: three deterministic runs that differ only in the odour
+thresholds - central (the lines), every ingredient at its low threshold
+(strongest perception, upper band) and every ingredient at its high threshold
+(weakest perception, lower band). Vapour pressures stay at their central
+values in all three runs, so evaporation and headspace have no band.
 """
 from __future__ import annotations
 
@@ -120,28 +121,20 @@ def _auto_vapour_pressures(auto_file, overrides_file) -> pd.DataFrame:
     return vp.set_index("ingredient")
 
 
-def _log_triangular(rng, low, mode, high, n):
-    """Sample n values; constant if the range is degenerate; NaN stays NaN."""
-    if not np.isfinite(mode):
-        return np.full(n, np.nan)
-    low = mode if not np.isfinite(low) else low
-    high = mode if not np.isfinite(high) else high
-    lo, mo, hi = np.log10([low, mode, high])
-    if hi - lo <= 0:
-        return np.full(n, mode)
-    mo = min(max(mo, lo), hi)
-    return 10 ** rng.triangular(lo, mo, hi, size=n)
+SCENARIOS = ("central", "low threshold", "high threshold")
 
 
-def sample_parameters(curated: pd.DataFrame, cfg: ModelConfig) -> tuple[np.ndarray, np.ndarray]:
-    """Return (psat, odt) arrays of shape (1 + n_mc, n_comp); row 0 = central values."""
-    rng = np.random.default_rng(cfg.random_seed)
-    n = cfg.n_monte_carlo
-    psat_cols, odt_cols = [], []
-    for _, r in curated.iterrows():
-        psat_cols.append(np.concatenate(([r.vp_pa_25c], _log_triangular(rng, r.vp_pa_low, r.vp_pa_25c, r.vp_pa_high, n))))
-        odt_cols.append(np.concatenate(([r.odt_ppb], _log_triangular(rng, r.odt_ppb_low, r.odt_ppb, r.odt_ppb_high, n))))
-    return np.column_stack(psat_cols), np.column_stack(odt_cols)
+def scenario_parameters(curated: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """(psat, odt) of shape (3, n_comp): rows = central, all low thresholds, all high thresholds.
+
+    Vapour pressure is central in every row. A missing low/high threshold falls back to central.
+    """
+    psat = np.tile(curated["vp_pa_25c"].to_numpy(float), (3, 1))
+    central = curated["odt_ppb"].to_numpy(float)
+    low = curated["odt_ppb_low"].to_numpy(float)
+    high = curated["odt_ppb_high"].to_numpy(float)
+    odt = np.vstack([central, np.where(np.isfinite(low), low, central), np.where(np.isfinite(high), high, central)])
+    return psat, odt
 
 
 def psat_temperature_factor(cfg: ModelConfig) -> float:
@@ -188,7 +181,7 @@ def run_mixture(
     w = np.asarray(weight_pct, dtype=float)
     n0 = weight_pct_to_moles(w, mw, cfg.film_load_kg_m2)
 
-    psat, odt = sample_parameters(cur, cfg)
+    psat, odt = scenario_parameters(cur)
     psat = psat * psat_temperature_factor(cfg)
     times = output_times(cfg)
     moles = evaporate(n0, psat, times, cfg)
@@ -208,17 +201,13 @@ def run_mixture(
 # Tables
 # ---------------------------------------------------------------------------
 
-def _bands(arr: np.ndarray, cfg: ModelConfig):
-    """arr (S, ...) -> central, p_lo, p_mid, p_hi using MC rows only."""
-    mc = arr[1:] if arr.shape[0] > 1 else arr
-    lo, mid, hi = np.percentile(mc, cfg.band_percentiles, axis=0)
-    return arr[0], lo, mid, hi
+def _bands(arr: np.ndarray):
+    """arr (3, ...) -> central, low, high: min and max over the three threshold scenarios."""
+    return arr[0], arr.min(axis=0), arr.max(axis=0)
 
 
 def timeseries_table(res: ForecastResult) -> pd.DataFrame:
-    cfg = res.cfg
-    c_ppb, lo_ppb, _, hi_ppb = _bands(res.conc_ppb, cfg)
-    c_i, lo_i, mid_i, hi_i = _bands(res.intensity, cfg)
+    c_i, lo_i, hi_i = _bands(res.intensity)
     rows = []
     for k, ing in enumerate(res.ingredients):
         rows.append(pd.DataFrame({
@@ -228,29 +217,26 @@ def timeseries_table(res: ForecastResult) -> pd.DataFrame:
             "ingredient": ing,
             "mass_remaining_frac": res.remaining_frac[0, :, k],
             "mole_fraction": res.x[0, :, k],
-            "headspace_ppb": c_ppb[:, k],
-            "headspace_ppb_p05": lo_ppb[:, k],
-            "headspace_ppb_p95": hi_ppb[:, k],
+            "headspace_ppb": res.conc_ppb[0, :, k],
             "headspace_ng_per_l": res.conc_ng_per_l[0, :, k],
             "odour_value": res.ov[0, :, k],
             "intensity": c_i[:, k],
-            "intensity_p05": lo_i[:, k],
-            "intensity_p50": mid_i[:, k],
-            "intensity_p95": hi_i[:, k],
+            "intensity_low": lo_i[:, k],
+            "intensity_high": hi_i[:, k],
         }))
     return pd.concat(rows, ignore_index=True)
 
 
 def notes_table(res: ForecastResult) -> pd.DataFrame:
-    c, lo, _, hi = _bands(res.notes, res.cfg)
+    c, lo, hi = _bands(res.notes)
     total = c.sum(axis=1, keepdims=True)
     share = np.divide(c, total, out=np.zeros_like(c), where=total > 0)
     rows = []
     for d, name in enumerate(res.vocab):
         rows.append(pd.DataFrame({
             "mixture_id": res.mixture_id, "time_s": res.times_s, "time_h": res.times_s / 3600,
-            "descriptor": name, "intensity": c[:, d], "intensity_p05": lo[:, d],
-            "intensity_p95": hi[:, d], "share": share[:, d],
+            "descriptor": name, "intensity": c[:, d], "intensity_low": lo[:, d],
+            "intensity_high": hi[:, d], "share": share[:, d],
         }))
     return pd.concat(rows, ignore_index=True)
 
@@ -260,9 +246,7 @@ def ingredient_summary(res: ForecastResult) -> pd.DataFrame:
     x0 = res.x[0, 0, :]
     rows = []
     for k, ing in enumerate(res.ingredients):
-        t50_all = np.array([time_to_fraction_remaining(res.times_s, res.remaining_frac[s, :, k]) for s in range(res.remaining_frac.shape[0])])
-        # t50 beyond the simulated horizon is inf; clip so percentiles stay finite.
-        t50_mc = np.minimum(t50_all[1:] if len(t50_all) > 1 else t50_all, res.times_s[-1])
+        t50 = time_to_fraction_remaining(res.times_s, res.remaining_frac[0, :, k])  # same in all scenarios
         perceived = np.nonzero(res.ov[0, :, k] >= cfg.perception_ov_cutoff)[0]
         last_perceived = res.times_s[perceived[-1]] if len(perceived) else np.nan
         cur = res.curated.loc[ing]
@@ -273,11 +257,9 @@ def ingredient_summary(res: ForecastResult) -> pd.DataFrame:
             "role": cur.role,
             "weight_pct": res.weight_pct[k],
             "initial_mole_fraction": x0[k],
-            "t50_mass_h": t50_all[0] / 3600,  # inf = beyond horizon
-            "t50_beyond_horizon": bool(np.isinf(t50_all[0])),
-            "t50_mass_h_p05": np.percentile(t50_mc, cfg.band_percentiles[0]) / 3600,
-            "t50_mass_h_p95": np.percentile(t50_mc, cfg.band_percentiles[2]) / 3600,
-            "note_class": classify_note(t50_all[0], cfg) if cur.role != "solvent" else "solvent",
+            "t50_mass_h": t50 / 3600,  # inf = beyond horizon
+            "t50_beyond_horizon": bool(np.isinf(t50)),
+            "note_class": classify_note(t50, cfg) if cur.role != "solvent" else "solvent",
             "initial_odour_value": res.ov[0, 0, k],
             "peak_intensity": res.intensity[0, :, k].max(),
             "last_perceived_h": (last_perceived / 3600) if np.isfinite(last_perceived) else np.nan,
@@ -290,7 +272,7 @@ def ingredient_summary(res: ForecastResult) -> pd.DataFrame:
 
 def notes_summary(res: ForecastResult, top_n: int = 3) -> pd.DataFrame:
     rows = []
-    c, lo, _, hi = _bands(res.notes, res.cfg)
+    c, lo, hi = _bands(res.notes)
     for t in res.cfg.summary_times_s:
         j = int(np.argmin(np.abs(res.times_s - t)))
         order = np.argsort(-c[j])[:top_n]
@@ -298,7 +280,7 @@ def notes_summary(res: ForecastResult, top_n: int = 3) -> pd.DataFrame:
             rows.append({
                 "mixture_id": res.mixture_id, "time_h": round(res.times_s[j] / 3600, 3), "rank": rank,
                 "descriptor": res.vocab[d], "intensity": c[j, d],
-                "intensity_p05": lo[j, d], "intensity_p95": hi[j, d],
+                "intensity_low": lo[j, d], "intensity_high": hi[j, d],
             })
     return pd.DataFrame(rows)
 
@@ -348,11 +330,11 @@ def dose_response_points(res: ForecastResult, t_s: float) -> pd.DataFrame:
     """Where each odorant sits on the dose-response curve at time t_s.
 
     Returns one row per ingredient with a threshold: odour value and intensity
-    of the central run, plus the 5-95 % odour-value range over Monte Carlo
-    draws. Solvents (no threshold) are left out.
+    of the central run, plus the odour value at the high and low threshold
+    (low and high end of the range). Solvents (no threshold) are left out.
     """
     j = int(np.argmin(np.abs(res.times_s - t_s)))
-    _, lo, _, hi = _bands(res.ov[:, j, :], res.cfg)
+    _, lo, hi = _bands(res.ov[:, j, :])
     rows = []
     for k, ing in enumerate(res.ingredients):
         odt = res.curated.loc[ing, "odt_ppb"]
@@ -362,8 +344,8 @@ def dose_response_points(res: ForecastResult, t_s: float) -> pd.DataFrame:
             "ingredient": ing,
             "time_s": float(res.times_s[j]),
             "odour_value": float(res.ov[0, j, k]),
-            "odour_value_p05": float(lo[k]),
-            "odour_value_p95": float(hi[k]),
+            "odour_value_low": float(lo[k]),
+            "odour_value_high": float(hi[k]),
             "intensity": float(res.intensity[0, j, k]),
         })
     return pd.DataFrame(rows)

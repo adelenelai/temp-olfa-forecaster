@@ -328,8 +328,8 @@ Outputs in `outputs/`:
 
 | file | content |
 |---|---|
-| `test_mixture_N_headspace.png` | headspace ppb per ingredient vs time (5-95 % band) |
-| `test_mixture_N_intensity.png` | perceived intensity per ingredient vs time (5-95 % band) |
+| `test_mixture_N_headspace.png` | headspace ppb per ingredient vs time (central vapour pressures, no band) |
+| `test_mixture_N_intensity.png` | perceived intensity per ingredient vs time (band = low/high odour-threshold scenarios) |
 | `test_mixture_N_dose_response.png` | dose-response curve with each odorant placed on it at 1 h |
 | `test_mixture_N_notes.png` | note-profile shares and note intensities vs time |
 | `forecast_ingredient_summary.csv` | mole fraction, t50, top/heart/base, initial odour value, last time perceived |
@@ -353,7 +353,7 @@ shows 0-48 h in clock time) that applies to every time chart. Below them a short
 **"Model assumptions"** text lists the fixed constants (no controls):
 evaporation rate constant k = 0.005 m/s, fraction of vapour reaching the
 nose = 1, Hill dose-response with exponent n = 0.5 and half-max at odour
-value 100, and 100 uncertainty draws (seed 42). Change them in
+value 100. Change them in
 `src/model/config.py`; vapour pressures and thresholds are edited in
 `data/curated/properties_curated.csv`. The Stevens law remains available
 for sensitivity checks via `python -m src.cli forecast --psychophysics stevens`.
@@ -361,8 +361,8 @@ for sensitivity checks via `python -m src.cli forecast --psychophysics stevens`.
 The first tab is the deliverable, **"1 · Forecast"** (dominant notes over time):
 1. a dominant-note ribbon (strongest and 2nd-strongest note at each moment;
    grey = nothing above intensity 0.5) stacked on the same time axis as
-2. note-intensity curves for the top N notes (slider, default 5) with 5-95 %
-   Monte Carlo bands. Both are one linked figure: hovering anywhere draws a
+2. note-intensity curves for the top N notes (slider, default 5) with bands from
+   the low/high odour-threshold scenarios. Both are one linked figure: hovering anywhere draws a
    vertical line through both panels and lists the time, the strongest and
    runner-up note and every note's intensity at that moment;
 3. a dashed **overall strength** line = intensity of the strongest single
@@ -377,7 +377,7 @@ The other tabs explain and qualify it: "2 · Baseline" (the simpler
 baseline model's strongest note next to the full model's), "3 · Headspace"
 (physics), "4 · Intensity" (dose-response: intensity over time plus
 the fixed Hill dose-response curve itself, intensity vs odour value on a log axis, with
-every odorant placed on it at a chosen time and 5-95 % odour-value whiskers), "5 · Top/heart/base"
+every odorant placed on it at a chosen time and whiskers for the odour value at its high and low threshold), "5 · Top/heart/base"
 (perfumer summary, based on mass evaporated) and "6 · Data
 quality" (value, range, source, confidence, verified flag).
 The static `outputs/*_notes.png` follow the same layout.
@@ -415,9 +415,16 @@ Setting `descriptor_rank_weights = (1, 0.6, 0.4, 0.25)` already does this
 (weights normalised per ingredient). Ingredients are classed top / heart / base by time to 50 %
 mass evaporated (<= 0.5 h, <= 6 h, > 6 h).
 
-**Uncertainty.** Vapour pressures and odour thresholds are sampled 100 times (seed 42)
-from a triangular distribution in log10 space over the curated low / central /
-high values. Lines are the central run; bands are 5-95 % percentiles.
+**Uncertainty.** Three deterministic runs that differ only in the odour
+thresholds: central (the lines), every ingredient at its low threshold
+(strongest perception) and every ingredient at its high threshold (weakest
+perception). Bands are the min and max of the three runs at each time.
+Vapour pressures stay central in all three runs, so evaporation, headspace
+and time to 50 % evaporated have no band. This is a limitation, but the
+vapour-pressure ranges are much narrower than the threshold ranges (mostly
+under 3x, against 10-1000x for thresholds). The bands are extreme scenarios
+(every ingredient at the same end of its range at once), not percentiles,
+so they are wider than the earlier 5-95 % Monte Carlo bands.
 
 ## Baseline model (for comparison)
 

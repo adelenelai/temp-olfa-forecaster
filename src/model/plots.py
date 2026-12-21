@@ -29,15 +29,14 @@ def _colors(n):
 
 def plot_headspace(res: ForecastResult, path: Path) -> None:
     t = res.times_s[1:]
-    c, lo, _, hi = _bands(res.conc_ppb, res.cfg)
+    c = res.conc_ppb[0]
     fig, ax = plt.subplots(figsize=(9, 5.5))
     for k, (ing, col) in enumerate(zip(res.ingredients, _colors(len(res.ingredients)))):
         ax.plot(t, c[1:, k], color=col, label=ing.title())
-        ax.fill_between(t, lo[1:, k], hi[1:, k], color=col, alpha=0.12, linewidth=0)
     ax.set_yscale("log")
     ax.set_ylim(bottom=1e-4)
     ax.set_ylabel("headspace above film (ppb v/v)")
-    ax.set_title(f"{res.mixture_id}: headspace concentration (line = central, band = 5-95 %)")
+    ax.set_title(f"{res.mixture_id}: headspace concentration (central vapour pressures)")
     _time_axis(ax)
     ax.legend(fontsize=7, ncol=2, loc="lower left")
     fig.tight_layout()
@@ -47,7 +46,7 @@ def plot_headspace(res: ForecastResult, path: Path) -> None:
 
 def plot_intensity(res: ForecastResult, path: Path) -> None:
     t = res.times_s[1:]
-    c, lo, _, hi = _bands(res.intensity, res.cfg)
+    c, lo, hi = _bands(res.intensity)
     odorant = [k for k, ing in enumerate(res.ingredients) if res.curated.loc[ing].role != "solvent"]
     fig, ax = plt.subplots(figsize=(9, 5.5))
     for k, col in zip(odorant, _colors(len(odorant))):
@@ -55,7 +54,7 @@ def plot_intensity(res: ForecastResult, path: Path) -> None:
         ax.fill_between(t, lo[1:, k], hi[1:, k], color=col, alpha=0.12, linewidth=0)
     ax.set_ylim(0, res.cfg.intensity_max)
     ax.set_ylabel(f"perceived intensity (0-{res.cfg.intensity_max:g}, {res.cfg.psychophysics})")
-    ax.set_title(f"{res.mixture_id}: perceived intensity per ingredient (band = 5-95 %)")
+    ax.set_title(f"{res.mixture_id}: perceived intensity per ingredient (band = low/high odour-threshold scenarios)")
     _time_axis(ax)
     ax.legend(fontsize=7, ncol=2, loc="upper right")
     fig.tight_layout()
@@ -85,12 +84,12 @@ def plot_notes(res: ForecastResult, path: Path, top_n: int = 6) -> None:
     ax0.set_ylim(-0.6, 1.6)
     ax0.set_title(f"{res.mixture_id}: forecast of dominant notes over time")
 
-    _, lo, _, hi = _bands(res.notes, res.cfg)
+    _, lo, hi = _bands(res.notes)
     for d in order:
         col = colour[res.vocab[d]]
         ax1.plot(t, c[:, d], color=col, label=res.vocab[d])
         ax1.fill_between(t, lo[1:, d], hi[1:, d], color=col, alpha=0.12, linewidth=0)
-    oc, olo, _, ohi = _bands(overall_intensity(res)[..., None], res.cfg)
+    oc, olo, ohi = _bands(overall_intensity(res)[..., None])
     ax1.plot(t, oc[1:, 0], "k--", lw=2, label="overall strength (strongest ingredient)")
     ax1.fill_between(t, olo[1:, 0], ohi[1:, 0], color="k", alpha=0.07, linewidth=0)
     ax1.set_ylabel("note intensity (0-10)")
@@ -129,8 +128,8 @@ def plot_dose_response(res: ForecastResult, path: Path, t_s: float = 3600.0) -> 
         if r.odour_value < ov_min:
             hidden.append(r.ingredient.title())
             continue
-        lo = max(r.odour_value - max(r.odour_value_p05, ov_min), 0)
-        hi = max(r.odour_value_p95 - r.odour_value, 0)
+        lo = max(r.odour_value - max(r.odour_value_low, ov_min), 0)
+        hi = max(r.odour_value_high - r.odour_value, 0)
         ax.errorbar(r.odour_value, r.intensity, xerr=[[lo], [hi]], fmt="o", color=col, ms=7, capsize=3)
         ax.annotate(r.ingredient.title(), (r.odour_value, r.intensity), fontsize=7, color=col,
                     fontweight="bold", xytext=(7, 4 if k % 2 == 0 else -11), textcoords="offset points")
@@ -140,7 +139,7 @@ def plot_dose_response(res: ForecastResult, path: Path, t_s: float = 3600.0) -> 
     ax.set_xlabel("odour value OV = headspace ÷ odour threshold")
     ax.set_ylabel("perceived intensity (0-10)")
     when = f"{t_s / 3600:g} h" if t_s >= 3600 else f"{t_s / 60:g} min"
-    title = f"{res.mixture_id}: dose-response, ingredients placed at {when} (whiskers = 5-95 % OV)"
+    title = f"{res.mixture_id}: dose-response, ingredients placed at {when} (whiskers = OV at high/low odour threshold)"
     if hidden:
         title += f"\nnot shown (OV < 0.01): {', '.join(hidden)}"
     ax.set_title(title, fontsize=10)

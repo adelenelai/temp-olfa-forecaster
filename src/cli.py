@@ -215,7 +215,7 @@ def cmd_forecast(args):
 
     out_dir = Path(args.output)
     out_dir.mkdir(parents=True, exist_ok=True)
-    cfg = ModelConfig(n_monte_carlo=args.n_mc, psychophysics=args.psychophysics)
+    cfg = ModelConfig(psychophysics=args.psychophysics)
     formulas = load_formulas(args.input)
     curated = load_inputs(sorted(formulas["ingredient_normalized"].unique()), curated_file=args.curated)
 
@@ -343,7 +343,6 @@ def main():
         help="Hand-curated property table keyed by pubchem_cid (vapour pressure, threshold, descriptors).",
     )
     forecast_parser.add_argument("--output", default=str(config.PROJECT_ROOT / "outputs"))
-    forecast_parser.add_argument("--n-mc", type=int, default=100, help="Monte Carlo samples (default 100, as in the app).")
     forecast_parser.add_argument("--psychophysics", choices=["hill", "stevens"], default="hill",
                                  help="Hill is the fixed default; Stevens kept for sensitivity checks only.")
     forecast_parser.set_defaults(func=cmd_forecast)

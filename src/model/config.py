@@ -22,8 +22,9 @@ class ModelConfig:
     t_end_s: float = 48 * 3600.0
     n_time_points: int = 160
     t_first_s: float = 1.0
-    # Integrator: limit relative change of total moles per sub-step.
-    max_rel_change_per_step: float = 0.01
+    # Integrator: limit relative change of total moles per sub-step. 0.001 is
+    # converged (0.0003 gives the same drydown); 0.01 dried the film ~3 h late.
+    max_rel_change_per_step: float = 0.001
     # Vapour pressures in the data are at this temperature. If temperature_k
     # differs, Psat is scaled with Clausius-Clapeyron using one generic
     # enthalpy of vaporisation for every ingredient (rough approximation).
@@ -59,11 +60,6 @@ class ModelConfig:
     # Time points reported in the summary table (seconds).
     summary_times_s: tuple[float, ...] = (60.0, 900.0, 3600.0, 6 * 3600.0, 24 * 3600.0)
 
-    # --- uncertainty ----------------------------------------------------------
-    # Fixed for the app (seeded, so results are reproducible).
-    n_monte_carlo: int = 100
-    random_seed: int = 42
-    band_percentiles: tuple[float, float, float] = (5.0, 50.0, 95.0)
     extra: dict = field(default_factory=dict)
 
 

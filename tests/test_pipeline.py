@@ -102,7 +102,7 @@ def test_forecast_runs_from_pipeline_files():
     assert (inputs.loc[names, "mw_g_mol"] == props.loc[names, "molecular_weight_g_mol"]).all()
     for mix, g in formulas.groupby("mixture_id"):
         res = run_mixture(mix, g["ingredient_normalized"].tolist(), g["weight_pct"].to_numpy(), inputs,
-                          ModelConfig(n_monte_carlo=2, n_time_points=30))
+                          ModelConfig(n_time_points=30))
         assert np.isfinite(res.notes).all()
 
 

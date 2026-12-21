@@ -93,9 +93,10 @@ def band_figure(t, central, lo, hi, names, colours, ylog=False, title=""):
     fig = go.Figure()
     for k, name in enumerate(names):
         c = colours[k % len(colours)]
-        fig.add_trace(go.Scatter(x=np.r_[t, t[::-1]], y=np.r_[hi[:, k], lo[::-1, k]], fill="toself",
-                                 fillcolor=c, opacity=0.15, line=dict(width=0), hoverinfo="skip",
-                                 showlegend=False, legendgroup=name))
+        if lo is not None:
+            fig.add_trace(go.Scatter(x=np.r_[t, t[::-1]], y=np.r_[hi[:, k], lo[::-1, k]], fill="toself",
+                                     fillcolor=c, opacity=0.15, line=dict(width=0), hoverinfo="skip",
+                                     showlegend=False, legendgroup=name))
         fig.add_trace(go.Scatter(x=t, y=central[:, k], name=name.title(), line=dict(color=c, width=2),
                                  legendgroup=name))
     if ylog:
@@ -143,11 +144,12 @@ st.sidebar.caption(
     f"• Evaporation rate constant k = {DEFAULTS.mass_transfer_coeff_m_s:g} m/s (still air)  \n"
     f"• Fraction of vapour reaching the nose = {DEFAULTS.nose_dilution:g} (sniffing right above the surface)  \n"
     f"• Dose-response: Hill curve, exponent n = {DEFAULTS.hill_n:g}, half of max at odour value {DEFAULTS.hill_ov50:g}  \n"
-    f"• Uncertainty bands: {DEFAULTS.n_monte_carlo} draws over the data ranges (seed {DEFAULTS.random_seed})")
+    "• Uncertainty bands: two extra runs with every odour threshold at its low or high value "
+    "(vapour pressures stay central; their ranges are much narrower)")
 
 st.title("Temporal Olfactory Forecaster")
 st.caption("Raoult evaporation from a thin film → headspace → odour value → perceived intensity → notes. "
-           "Lines = central values, bands = 5-95 % over the data ranges. Indicative, uncalibrated.")
+           "Lines = central values, bands = low/high odour-threshold scenarios. Indicative, uncalibrated.")
 
 curated = curated_base
 
@@ -177,7 +179,7 @@ tab_notes, tab_base, tab_hs, tab_int, tab_time, tab_data = st.tabs([
 ])
 
 with tab_int:
-    c, lo, _, hi = _bands(res.intensity, res.cfg)
+    c, lo, hi = _bands(res.intensity)
     odor = [i for i, n in enumerate(names) if res.curated.loc[n, "role"] != "solvent"]
     fig = band_figure(t, c[1:, odor], lo[1:, odor], hi[1:, odor], [names[i] for i in odor], PALETTE,
                       title="Perceived intensity per ingredient (0-10)")
@@ -211,11 +213,11 @@ with tab_int:
             textfont=dict(color=PALETTE[k % len(PALETTE)]),
             marker=dict(size=11, color=PALETTE[k % len(PALETTE)]),
             error_x=dict(type="data", symmetric=False,
-                         array=[max(r.odour_value_p95 - r.odour_value, 0)],
-                         arrayminus=[max(r.odour_value - max(r.odour_value_p05, ov_min), 0)],
+                         array=[max(r.odour_value_high - r.odour_value, 0)],
+                         arrayminus=[max(r.odour_value - max(r.odour_value_low, ov_min), 0)],
                          thickness=1.5, width=4),
             hovertemplate=(f"{r.ingredient.title()}<br>odour value %{{x:.3g}} "
-                           f"(5-95 %: {r.odour_value_p05:.3g}-{r.odour_value_p95:.3g})"
+                           f"(threshold range: {r.odour_value_low:.3g}-{r.odour_value_high:.3g})"
                            "<br>intensity %{y:.2f}<extra></extra>")))
     fig.update_xaxes(type="log", range=[np.log10(ov_min), np.log10(ov_max)],
                      title="odour value OV = headspace concentration ÷ odour threshold (log scale)")
@@ -229,7 +231,7 @@ with tab_int:
     st.caption("Odour value = how many times the concentration in the air exceeds the smallest amount a person "
                "can detect (OV = 1 is the threshold). Intensity rises steeply just above threshold and then "
                "flattens: doubling an already strong smell adds little, because the nose saturates. Whiskers = "
-               "5-95 % odour-value range from the uncertain vapour pressures and thresholds. The solvent (DPG) "
+               "odour value with the ingredient's high and low odour threshold. The solvent (DPG) "
                "has no odour and is left out." + note)
 
 with tab_notes:
@@ -243,11 +245,11 @@ with tab_notes:
     # (1)-(3) one linked figure: dominant-note ribbon (top) + note curves (bottom), shared time axis
     n_top = st.slider("Number of notes to show", 2, min(12, len(order)), min(5, len(order)), key="n_top_notes",
                       help="Strongest notes by peak intensity. Notes that appear in the dominant-note bars are always shown.")
-    c_all, lo_all, _, hi_all = _bands(res.notes, res.cfg)
+    c_all, lo_all, hi_all = _bands(res.notes)
     # always include every note that appears in the dominant-note bars, plus the top-N by peak intensity
     in_ribbon = {lab for rank in (0, 1) for _, _, lab in dominant_note_segments(res, rank=rank)}
     sel = [d for i, d in enumerate(order) if i < n_top or res.vocab[d] in in_ribbon]
-    oc, olo, _, ohi = _bands(overall_intensity(res)[..., None], res.cfg)
+    oc, olo, ohi = _bands(overall_intensity(res)[..., None])
 
     def fmt_time(s):
         return f"{s:.0f} s" if s < 60 else (f"{s / 60:.1f} min" if s < 3600 else f"{s / 3600:.1f} h")
@@ -301,8 +303,8 @@ with tab_notes:
     st.caption("Top: the note with the highest predicted intensity at each moment and the runner-up "
                "(grey = nothing above intensity 0.5). Bottom: each note's intensity: the odour values of the "
                "ingredients whose main descriptor is that note are added, then passed once through the "
-               "dose-response curve (so a note, like a single ingredient, never exceeds 10), bands = 5-95 % over the uncertain vapour pressures "
-               "and thresholds; dashed black = overall strength (the strongest single ingredient), so you can "
+               "dose-response curve (so a note, like a single ingredient, never exceeds 10), bands = low/high odour-threshold scenarios "
+               "(vapour pressures central); dashed black = overall strength (the strongest single ingredient), so you can "
                "see the fragrance fade. Hover anywhere: the vertical line and the box show the same moment in "
                "both panels.")
 
@@ -411,15 +413,15 @@ with tab_time:
     st.plotly_chart(fig, width="stretch")
     st.caption(f"Class by time to 50 % evaporated: top ≤ {res.cfg.top_max_h} h, heart ≤ {res.cfg.heart_max_h} h, base beyond.")
     st.dataframe(summary[["ingredient", "note_class", "weight_pct", "initial_mole_fraction", "t50_mass_h",
-                          "t50_mass_h_p05", "t50_mass_h_p95", "initial_odour_value", "last_perceived_h"]].round(3),
+                          "initial_odour_value", "last_perceived_h"]].round(3),
                  hide_index=True, width="stretch")
 
 with tab_hs:
-    c, lo, _, hi = _bands(res.conc_ppb, res.cfg)
-    fig = band_figure(t, c[1:], lo[1:], hi[1:], names, PALETTE, ylog=True, title="Headspace above the film (ppb v/v)")
+    c = res.conc_ppb[0]
+    fig = band_figure(t, c[1:], None, None, names, PALETTE, ylog=True, title="Headspace above the film (ppb v/v)")
     fig.update_yaxes(title="ppb", range=[-4, 6])
     st.plotly_chart(fig, width="stretch")
-    st.caption("Step 1 (physics): Raoult's law, activity coefficients = 1. The solvent (DPG) dilutes everything and, as it "
+    st.caption("Step 1 (physics): Raoult's law, activity coefficients = 1, central vapour pressures (no band). The solvent (DPG) dilutes everything and, as it "
                "evaporates, raises the other ingredients' headspace.")
 
 with tab_data:

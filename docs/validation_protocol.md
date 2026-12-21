@@ -14,8 +14,8 @@ perfume is applied (1 s to 48 h). It does this in four linked steps:
 | 3. Headspace → intensity | Odour value OV = concentration ÷ odour threshold. The intensity of a note is computed in two steps: first add the OVs of all ingredients whose main descriptor is that note, then apply one Hill curve, I = 10 · OV^0.5 / (OV^0.5 + 100^0.5). The result runs from 0 to 10, with half of the maximum at OV = 100. | Sensory |
 | 4. Intensity → dominant note | Each ingredient counts only for its main (first) descriptor. The dominant note is the note with the highest intensity, and "nothing perceived" means every note is below 0.5. | Sensory |
 
-Uncertainty bands come from 100 random draws over the low–high ranges of
-vapour pressure and threshold.
+Uncertainty bands come from two extra runs with every odour threshold at its
+low or at its high value; vapour pressures stay central.
 
 A **baseline model** (tab 2 in the app) gives the comparison. In it, each
 ingredient decays on its own (first order, so it ignores the mixture and the
@@ -85,8 +85,7 @@ model's dominant-note timeline.
    both models open floral. Use TDS sampling at 15 s, 30 s, 1 min, 2 min
    and 5 min.
 2. **The late phase of Mixture 1.** The full model has musk leading from
-   about 15 h, a brief balsamic phase from about 40 h, and nothing perceived
-   from about 43 h. The baseline has fruity lasting to 48 h and musk never leading. This depends on the guessed
+   about 15 h and nothing perceived from about 40 h. The baseline has fruity lasting to 48 h and musk never leading. This depends on the guessed
    Fixolide and Peach Pure thresholds, so run B1 first.
 3. **Dose-change test.** This is the test that can justify the full model
    over the baseline. The full model couples ingredients through the shared
@@ -95,18 +94,18 @@ model's dominant-note timeline.
 
    | | Full model | Baseline |
    |---|---|---|
-   | Mixture 1 as is | musk leads from 14.7 h; balsamic 39.7–42.8 h; nothing perceived from 42.8 h | fruity to 48 h; musk never leads |
+   | Mixture 1 as is | musk leads from 14.7 h; nothing perceived from 39.7 h | fruity to 48 h; musk never leads |
    | Mixture 1 + equal mass DPG | musk leads from **8.6 h**; nothing perceived from **21.5 h** | fruity to 48 h; musk never leads |
 
    The full model predicts that adding solvent makes the drydown reach musk
    earlier and end about twice as early. The baseline predicts essentially no
    change in note order. Tripling DPG in Mixture 2 shows the same pattern:
-   the full model moves from floral to amber at about 34 h, while the
+   the full model moves from floral to amber at about 31.5 h, while the
    baseline stays floral throughout.
 
    Measure this with A1, A2 and B3 on both versions. Note that the opening
    changes very little in either model: limonene is perceived until about
-   17–20 min in both versions.
+   16–19 min in both versions.
 
 ## 5. Success criteria (fix before seeing the data)
 
