@@ -52,7 +52,7 @@ Excel BOM -> ingest -> resolve -> human sign-off -> enrich -> [hand-curated prop
 - **Blends:** a blend modelled by one compound (Peach Pure as
   gamma-undecalactone) uses that compound's CID.
 
-### Automated property retrieval (evidence only)
+### Automated property retrieval
 
 ```bash
 python -m src.cli fetch-properties          # add --refresh to ignore the cache
@@ -88,7 +88,12 @@ approximation.
 canonical), give a connectivity key for spotting stereoisomers, and run
 plausibility checks. It does not predict properties.
 
-The forecast does not read these files. It keeps using the hand-curated table.
+**What the forecast uses.** Vapour pressure (central, low, high) comes from
+`properties_auto.csv` where PubChem has a value (8 of 17 ingredients), from
+the curated table otherwise. A hand override in `property_overrides.csv` wins
+over both. Odour thresholds and descriptors always come from the curated
+table. The source used per ingredient is in column `vp_source_used` and shown
+in the app's Data quality tab.
 
 The one-off migration that seeded the sign-off sheet for the case study is
 described separately below. It is not part of this flow.
@@ -466,8 +471,8 @@ Identity decisions worth reviewing:
   The CAS 25265-71-8 PubChem record (CID 134692469) is a two-isomer record
   with MW 268 and must not be used for mole fractions.
 - `DPG` is a solvent: no odour, but it takes ~46 % of the moles in
-  Mixture 2, dilutes every odorant and evaporates (t50 ~1 h with the
-  verified 4.25 Pa), which *raises* the odorants' headspace as it leaves.
+  Mixture 2, dilutes every odorant and evaporates (t50 ~1.2 h with
+  4.0 Pa from PubChem/HSDB), which *raises* the odorants' headspace as it leaves.
 
 Identity resolution now also tries an alias table
 (`PUBCHEM_SEARCH_ALIASES` in `src/resolution.py`) when the exact name fails,

@@ -136,3 +136,21 @@ def test_load_inputs_errors_are_clear(tmp_path, names, kwargs, message):
 def test_load_inputs_ok_with_all_steps(tmp_path):
     out = load_inputs(["X"], **_write(tmp_path))
     assert out.loc["X", "mw_g_mol"] == 154.25 and out.loc["X", "role"] == "odorant"
+
+
+def test_auto_vapour_pressure_used_when_present_else_curated(tmp_path):
+    files = _write(tmp_path)
+    auto = tmp_path / "auto.csv"
+    pd.DataFrame([{"ingredient": "X", "property": "vapour_pressure", "central": 30.0, "low": 25.0, "high": 36.0,
+                   "sources": "HSDB"}]).to_csv(auto, index=False)
+    no_ov = tmp_path / "none.csv"
+    out = load_inputs(["X"], **files, auto_file=auto, property_overrides_file=no_ov).loc["X"]
+    assert (out["vp_pa_25c"], out["vp_pa_low"], out["vp_pa_high"]) == (30.0, 25.0, 36.0)
+    assert out["vp_source_used"].startswith("auto: PubChem")
+    cur = load_inputs(["X"], **files, auto_file=tmp_path / "missing.csv", property_overrides_file=no_ov).loc["X"]
+    assert cur["vp_source_used"] == "curated" and cur["vp_pa_25c"] == 21.0  # linalool curated value
+    ov = tmp_path / "prop_ov.csv"
+    pd.DataFrame([{"ingredient": "X", "property": "vapour_pressure", "central": "5", "low": "4", "high": "6",
+                   "value": "", "note": "lab value"}]).to_csv(ov, index=False)
+    hand = load_inputs(["X"], **files, auto_file=auto, property_overrides_file=ov).loc["X"]
+    assert hand["vp_pa_25c"] == 5 and hand["vp_source_used"] == "hand override (Adelene)"

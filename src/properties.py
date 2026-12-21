@@ -7,7 +7,8 @@ For each verified identity this fetches the PUG-View sections "Vapor Pressure",
   data/processed/properties_auto.csv     one selected value per ingredient + property
   data/processed/property_comparison.csv auto values vs data/curated/properties_curated.csv
 
-The forecast does NOT read these files; it keeps reading properties_curated.csv.
+The forecast reads only the vapour pressures from properties_auto.csv (where present);
+thresholds and descriptors stay curated. See load_inputs in src/model/forecast.py.
 
 Isomers (identity_specificity in identity_overrides.csv):
   - vapour pressure is pooled with the stereo-unspecified parent CID (same InChIKey

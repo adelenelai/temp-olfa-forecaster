@@ -36,6 +36,16 @@ are the obvious next sources.
 - **PEACH PURE = gamma-undecalactone** only. It is a blend; supplier
   composition needed.
 
+## Vapour pressures used by the model
+
+Since 2026-12-21 (Adelene's decision), the model takes vapour pressure from
+the automatic PubChem selection (`data/processed/properties_auto.csv`) for
+the 8 ingredients that have one: Aubepine, benzyl acetate, benzyl benzoate,
+dipentene, DPG, Fixolide, limonene, linalool. The curated values below remain
+in use for the other 9, and for all odour thresholds and descriptors. The
+largest change is benzyl acetate, 23.6 → 67 Pa (geometric midpoint of HSDB
+23.6 and ICSC 190 Pa).
+
 ## Per ingredient
 
 | ingredient | vapour pressure (Pa) | odour threshold (ppb) | notes / conflicts |

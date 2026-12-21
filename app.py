@@ -424,7 +424,7 @@ with tab_hs:
 
 with tab_data:
     cols = ["role", "identity_name", "identity_confidence", "vp_pa_25c", "vp_pa_low", "vp_pa_high", "vp_confidence", "vp_verified",
-            "vp_source", "odt_ppb", "odt_ppb_low", "odt_ppb_high", "odt_confidence", "odt_verified", "odt_source", "descriptors", "notes"]
+            "vp_source_used", "vp_source", "odt_ppb", "odt_ppb_low", "odt_ppb_high", "odt_confidence", "odt_verified", "odt_source", "descriptors", "notes"]
     dq = res.curated[[c for c in cols if c in res.curated.columns]]
 
     def colour(v):

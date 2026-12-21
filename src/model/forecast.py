@@ -28,6 +28,8 @@ _DATA = Path(__file__).resolve().parents[2] / "data"
 OVERRIDES_FILE = _DATA / "processed" / "identity_overrides.csv"
 PROPERTIES_FILE = _DATA / "processed" / "chemical_properties.csv"
 CURATED_FILE = _DATA / "curated" / "properties_curated.csv"
+AUTO_FILE = _DATA / "processed" / "properties_auto.csv"
+PROPERTY_OVERRIDES_FILE = _DATA / "curated" / "property_overrides.csv"
 
 
 class InputDataError(ValueError):
@@ -39,8 +41,16 @@ def load_inputs(
     overrides_file: str | Path = OVERRIDES_FILE,
     properties_file: str | Path = PROPERTIES_FILE,
     curated_file: str | Path = CURATED_FILE,
+    auto_file: str | Path | None = AUTO_FILE,
+    property_overrides_file: str | Path | None = PROPERTY_OVERRIDES_FILE,
 ) -> pd.DataFrame:
     """Model inputs per BOM ingredient name, built from the pipeline outputs.
+
+    Vapour pressure (central / low / high): hand override (property_overrides.csv)
+    if present, else the automatic PubChem value (properties_auto.csv, from
+    `fetch-properties`) if present, else the curated value. The choice is recorded
+    in column vp_source_used. Thresholds and descriptors always come from the
+    curated table.
 
     BOM name -> identity_overrides.csv (must be match_status "verified") -> pubchem_cid
              -> chemical_properties.csv (from `enrich`: MW, SMILES, IUPAC name)
@@ -86,7 +96,28 @@ def load_inputs(
     df = df.rename(columns={"molecular_weight_g_mol": "mw_g_mol", "isomeric_smiles": "smiles"})
     num = ["mw_g_mol", "vp_pa_25c", "vp_pa_low", "vp_pa_high", "odt_ppb", "odt_ppb_low", "odt_ppb_high"]
     df[num] = df[num].apply(pd.to_numeric, errors="coerce")
-    return df.set_index("ingredient_raw")
+    df = df.set_index("ingredient_raw")
+    df["vp_source_used"] = "curated"
+    vp = _auto_vapour_pressures(auto_file, property_overrides_file)
+    for name, r in vp.iterrows():
+        if name in df.index and pd.notna(r["central"]):
+            df.loc[name, ["vp_pa_25c", "vp_pa_low", "vp_pa_high"]] = [r["central"], r["low"], r["high"]]
+            src = str(r.get("sources", ""))
+            df.loc[name, "vp_source_used"] = src if src.startswith("hand override") else f"auto: PubChem ({src})"
+    return df
+
+
+def _auto_vapour_pressures(auto_file, overrides_file) -> pd.DataFrame:
+    """Vapour-pressure rows of properties_auto.csv with hand overrides applied on top, indexed by BOM name."""
+    from ..properties import apply_overrides
+
+    auto = pd.read_csv(auto_file) if auto_file and Path(auto_file).exists() else pd.DataFrame(
+        columns=["ingredient", "property", "central", "low", "high", "sources"])
+    auto = apply_overrides(auto, Path(overrides_file)) if overrides_file else auto
+    vp = auto[auto["property"] == "vapour_pressure"].copy()
+    for c in ("central", "low", "high"):
+        vp[c] = pd.to_numeric(vp[c], errors="coerce")
+    return vp.set_index("ingredient")
 
 
 def _log_triangular(rng, low, mode, high, n):

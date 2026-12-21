@@ -164,7 +164,7 @@ def cmd_migrate_curated_identities(args):
 
 
 # ---------------------------------------------------------------------
-# Automated property retrieval (evidence + comparison; the model does not read it)
+# Automated property retrieval (the model uses its vapour pressures where present)
 # ---------------------------------------------------------------------
 
 def cmd_fetch_properties(args):
@@ -313,7 +313,7 @@ def main():
         "fetch-properties",
         help="Fetch vapour pressure, odour threshold and odour text from PubChem PUG-View for verified "
              "identities; write evidence, auto-selected values and a comparison with the curated table. "
-             "The forecast does not read these.",
+             "The forecast uses the auto vapour pressures where present.",
     )
     fetch_parser.add_argument("--refresh", action="store_true", help="Ignore the local cache and re-download.")
     fetch_parser.set_defaults(func=cmd_fetch_properties)
