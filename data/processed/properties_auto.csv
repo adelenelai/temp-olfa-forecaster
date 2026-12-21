@@ -8,7 +8,7 @@ AMBROXAN,descriptors,,0,isomer-specific odour data missing,,,,,
 AUBEPINE PARA CRESOL,vapour_pressure,Pa,1,estimated values only,,Hazardous Substances Data Bank (HSDB),4.3862938,4.3862938,4.3862938
 AUBEPINE PARA CRESOL,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
 AUBEPINE PARA CRESOL,descriptors,,1,,sweet; powdery; spicy; creamy; fruity; vanilla; hay; almond; anise,Hazardous Substances Data Bank (HSDB),,,
-BENZYL ACETATE EXTRA,vapour_pressure,Pa,3,,,"Hazardous Substances Data Bank (HSDB); ILO-WHO International Chemical Safety Cards (ICSCs); PAC Chemical Database, U.S. Department of Energy",66.95983019691731,23.597994,190.0
+BENZYL ACETATE EXTRA,vapour_pressure,Pa,3,ICSC card 1331 value of 190 Pa at 25 °C is inconsistent with NTP 1 mmHg at 45 °C; HSDB 0.177 mmHg (Daubert & Danner 1989) kept; high end from Clausius–Clapeyron extrapolation of NTP points (~36 Pa),,hand override (Adelene),23.6,20.0,36.0
 BENZYL ACETATE EXTRA,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
 BENZYL ACETATE EXTRA,descriptors,,3,,fruity; floral; jasmine; sweet; fresh,Hazardous Substances Data Bank (HSDB),,,
 BENZYL BENZOATE,vapour_pressure,Pa,2,,,"Hazardous Substances Data Bank (HSDB); PAC Chemical Database, U.S. Department of Energy",0.029596282876528938,0.02933084,0.029864128

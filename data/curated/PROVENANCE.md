@@ -42,9 +42,16 @@ Since 2026-12-21 (Adelene's decision), the model takes vapour pressure from
 the automatic PubChem selection (`data/processed/properties_auto.csv`) for
 the 8 ingredients that have one: Aubepine, benzyl acetate, benzyl benzoate,
 dipentene, DPG, Fixolide, limonene, linalool. The curated values below remain
-in use for the other 9, and for all odour thresholds and descriptors. The
-largest change is benzyl acetate, 23.6 → 67 Pa (geometric midpoint of HSDB
-23.6 and ICSC 190 Pa).
+in use for the other 9, and for all odour thresholds and descriptors.
+
+**Benzyl acetate: hand override** (`property_overrides.csv`, Adelene,
+2026-12-21): 23.6 Pa (range 20–36). The automatic midpoint was 67 Pa,
+pulled up by ICSC card 1331 ("Vapor pressure, Pa at 25 °C: 190", no cited
+study). That value is inconsistent with NTP (1992), 1 mmHg (133 Pa) at 45 °C:
+a vapour pressure cannot be higher at 25 °C than at 45 °C. HSDB 0.177 mmHg at
+25 °C (Daubert & Danner 1989) is kept; the high end (~36 Pa) is the
+Clausius–Clapeyron extrapolation of the NTP points (1 mmHg at 45 °C, 10 mmHg
+at 87.6 °C) and the 212 °C boiling point to 25 °C.
 
 ## Per ingredient
 

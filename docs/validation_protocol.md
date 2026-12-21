@@ -78,18 +78,15 @@ model's dominant-note timeline.
 
 ## 4. Priorities: test first where the models disagree
 
-1. **The opening of Mixture 1.** Since the switch to PubChem vapour
-   pressures (benzyl acetate 23.6 → 67 Pa), both models open floral from the
-   first second; citrus (dipentene) is perceived but never the strongest
-   note. Before the switch, the full model gave citrus for the first 24 s
-   and the baseline until about 2.5 min. Whether citrus leads at all is
-   therefore sensitive to the benzyl acetate vapour pressure (sources
-   disagree: 23.6 vs 190 Pa). Use TDS sampling at 15 s, 30 s, 1 min, 2 min
+1. **The opening of Mixture 1.** The full model gives citrus for only about
+   the first 24 s, then floral. The baseline keeps citrus until about
+   2.5 min. Whether citrus leads at all is sensitive to the benzyl acetate
+   vapour pressure: with the rejected ICSC value (190 Pa, see PROVENANCE.md)
+   both models open floral. Use TDS sampling at 15 s, 30 s, 1 min, 2 min
    and 5 min.
 2. **The late phase of Mixture 1.** The full model has musk leading from
    about 15 h, a brief balsamic phase from about 40 h, and nothing perceived
-   from about 43 h. The baseline has fruity
-   lasting to 48 h and musk never leading. This depends on the guessed
+   from about 43 h. The baseline has fruity lasting to 48 h and musk never leading. This depends on the guessed
    Fixolide and Peach Pure thresholds, so run B1 first.
 3. **Dose-change test.** This is the test that can justify the full model
    over the baseline. The full model couples ingredients through the shared
@@ -109,7 +106,7 @@ model's dominant-note timeline.
 
    Measure this with A1, A2 and B3 on both versions. Note that the opening
    changes very little in either model: limonene is perceived until about
-   16–20 min in both versions.
+   17–20 min in both versions.
 
 ## 5. Success criteria (fix before seeing the data)
 

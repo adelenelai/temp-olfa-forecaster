@@ -1,1 +1,2 @@
 ingredient,property,central,low,high,value,note
+BENZYL ACETATE EXTRA,vapour_pressure,23.6,20,36,,"ICSC card 1331 value of 190 Pa at 25 °C is inconsistent with NTP 1 mmHg at 45 °C; HSDB 0.177 mmHg (Daubert & Danner 1989) kept; high end from Clausius–Clapeyron extrapolation of NTP points (~36 Pa)"
