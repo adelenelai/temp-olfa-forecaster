@@ -247,7 +247,7 @@ def cmd_forecast(args):
 
     pd.set_option("display.width", 200)
     print(summary[["mixture_id", "ingredient", "initial_mole_fraction", "t50_mass_h",
-                   "note_class", "initial_odour_value", "last_perceived_h"]].round(3).to_string(index=False))
+                   "initial_odour_value", "last_perceived_h"]].round(3).to_string(index=False))
     print()
     print(ns.round(2).to_string(index=False))
     print(f"\nOutputs written to {out_dir}")

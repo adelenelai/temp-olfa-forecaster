@@ -332,7 +332,7 @@ Outputs in `outputs/`:
 | `test_mixture_N_intensity.png` | perceived intensity per ingredient vs time (band = low/high odour-threshold scenarios) |
 | `test_mixture_N_dose_response.png` | dose-response curve with each odorant placed on it at 1 h |
 | `test_mixture_N_notes.png` | note-profile shares and note intensities vs time |
-| `forecast_ingredient_summary.csv` | mole fraction, t50, top/heart/base, initial odour value, last time perceived |
+| `forecast_ingredient_summary.csv` | mole fraction, t50, initial odour value, last time perceived |
 | `forecast_notes_summary.csv` | top-3 notes at 1 min, 15 min, 1 h, 6 h, 24 h with bands |
 | `forecast_timeseries.csv`, `forecast_notes.csv` | full time series (not committed; regenerate in seconds) |
 
@@ -377,8 +377,7 @@ The other tabs explain and qualify it: "2 · Baseline" (the simpler
 baseline model's strongest note next to the full model's), "3 · Headspace"
 (physics), "4 · Intensity" (dose-response: intensity over time plus
 the fixed Hill dose-response curve itself, intensity vs odour value on a log axis, with
-every odorant placed on it at a chosen time and whiskers for the odour value at its high and low threshold), "5 · Top/heart/base"
-(perfumer summary, based on mass evaporated) and "6 · Data
+every odorant placed on it at a chosen time and whiskers for the odour value at its high and low threshold) and "5 · Data
 quality" (value, range, source, confidence, verified flag).
 The static `outputs/*_notes.png` follow the same layout.
 

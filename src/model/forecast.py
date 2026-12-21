@@ -16,7 +16,6 @@ import pandas as pd
 
 from .config import DEFAULT_CONFIG, ModelConfig
 from .perception import (
-    classify_note,
     descriptor_weights,
     intensity,
     note_intensity,
@@ -259,7 +258,6 @@ def ingredient_summary(res: ForecastResult) -> pd.DataFrame:
             "initial_mole_fraction": x0[k],
             "t50_mass_h": t50 / 3600,  # inf = beyond horizon
             "t50_beyond_horizon": bool(np.isinf(t50)),
-            "note_class": classify_note(t50, cfg) if cur.role != "solvent" else "solvent",
             "initial_odour_value": res.ov[0, 0, k],
             "peak_intensity": res.intensity[0, :, k].max(),
             "last_perceived_h": (last_perceived / 3600) if np.isfinite(last_perceived) else np.nan,

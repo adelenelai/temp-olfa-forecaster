@@ -54,9 +54,6 @@ class ModelConfig:
     # Default: main descriptor only - each ingredient counts 100 % for its first
     # descriptor. A weighted split such as (1.0, 0.6, 0.4, 0.25) is still supported.
     descriptor_rank_weights: tuple[float, ...] = (1.0, 0.0, 0.0, 0.0)
-    # Top/heart/base by time to 50 % mass evaporated (hours).
-    top_max_h: float = 0.5
-    heart_max_h: float = 6.0
     # Time points reported in the summary table (seconds).
     summary_times_s: tuple[float, ...] = (60.0, 900.0, 3600.0, 6 * 3600.0, 24 * 3600.0)
 

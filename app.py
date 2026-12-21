@@ -30,7 +30,6 @@ WORKBOOK = paths.RAW_DIR / "Lead DS - Technical Case Study - Data.xlsx"
 TICKS = [60, 600, 3600, 6 * 3600, 24 * 3600, 48 * 3600]
 TICK_TEXT = ["1 min", "10 min", "1 h", "6 h", "24 h", "48 h"]
 CONF_COLOUR = {"high": "#c8e6c9", "medium": "#fff59d", "low": "#ffcc80", "guess": "#ef9a9a"}
-CLASS_COLOUR = {"top": "#4fc3f7", "heart": "#f06292", "base": "#8d6e63", "solvent": "#bdbdbd"}
 # Distinct colours, none of them grey: grey is reserved for "nothing perceived".
 PALETTE = [
     "#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b",
@@ -169,13 +168,12 @@ names = res.ingredients
 # ---------------------------------------------------------------------------
 # Tabs
 # ---------------------------------------------------------------------------
-tab_notes, tab_base, tab_hs, tab_int, tab_time, tab_data = st.tabs([
+tab_notes, tab_base, tab_hs, tab_int, tab_data = st.tabs([
     "1 · Forecast",
     "2 · Baseline",
     "3 · Headspace",
     "4 · Intensity",
-    "5 · Top/heart/base",
-    "6 · Data quality",
+    "5 · Data quality",
 ])
 
 with tab_int:
@@ -391,30 +389,6 @@ with tab_base:
                "repulsion between molecules (activity coefficient = 1). The solvent (DPG) is just another "
                "ingredient with no smell: it dilutes the others, and as it evaporates they become more "
                "concentrated. Neither model includes perceptual mixture effects such as masking or blending.")
-
-with tab_time:
-    s = summary.copy()
-    s["end_h"] = s["last_perceived_h"].fillna(0)
-    s = s.sort_values("t50_mass_h")
-    fig = go.Figure()
-    for cls, colour in CLASS_COLOUR.items():
-        sub = s[s["note_class"] == cls]
-        if sub.empty:
-            continue
-        fig.add_trace(go.Bar(y=sub["ingredient"].str.title(), x=sub["end_h"] * 3600, base=1, orientation="h",
-                             marker_color=colour, name=f"{cls}: perceived (OV ≥ 1)"))
-    fin = s[np.isfinite(s["t50_mass_h"])]
-    fig.add_trace(go.Scatter(y=fin["ingredient"].str.title(), x=fin["t50_mass_h"] * 3600, mode="markers",
-                             marker=dict(symbol="line-ns-open", size=16, color="black", line=dict(width=3)),
-                             name="50 % evaporated"))
-    fig.update_layout(barmode="overlay")
-    time_axis(fig, "When each ingredient is perceived (bar) and half-evaporated (tick)")
-    fig.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig, width="stretch")
-    st.caption(f"Class by time to 50 % evaporated: top ≤ {res.cfg.top_max_h} h, heart ≤ {res.cfg.heart_max_h} h, base beyond.")
-    st.dataframe(summary[["ingredient", "note_class", "weight_pct", "initial_mole_fraction", "t50_mass_h",
-                          "initial_odour_value", "last_perceived_h"]].round(3),
-                 hide_index=True, width="stretch")
 
 with tab_hs:
     c = res.conc_ppb[0]

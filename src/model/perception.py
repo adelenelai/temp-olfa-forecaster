@@ -88,11 +88,3 @@ def time_to_fraction_remaining(times_s: np.ndarray, frac_remaining: np.ndarray, 
     a = (f0 - level) / (f0 - f1)
     return float(np.exp(np.log(t0) + a * (np.log(t1) - np.log(t0))))
 
-
-def classify_note(t50_s: float, cfg: ModelConfig) -> str:
-    h = t50_s / 3600.0
-    if h <= cfg.top_max_h:
-        return "top"
-    if h <= cfg.heart_max_h:
-        return "heart"
-    return "base"
