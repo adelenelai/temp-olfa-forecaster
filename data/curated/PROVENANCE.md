@@ -63,10 +63,16 @@ values measured on the blend and is not pooled with the pure forms.
 
 | ingredient | class | form-specific data | effect on the curated threshold |
 |---|---|---|---|
-| Dipentene (racemic limonene) | unspecified | (R) 200 ppb, (S) 500 ppb (Leffingwell); (R) 9,860 ppb, (S) 4,560 ppb (Abraham 2012) | none: the range 20–9,860 ppb already covers both forms; central 38 ppb (Nagata, measured on the unspecified material) kept |
-| Linalool | unspecified | (R) 9–11 ppb, (S) 35–40 ppb in air (Christoph 1983, GC-O) | none: the range 0.79–1,000 ppb already covers both forms; central 10 ppb kept |
+| Dipentene (racemic limonene) | unspecified | (R) 200 ppb, (S) 500 ppb (Leffingwell); (R) 9,860 ppb, (S) 4,560 ppb (Abraham 2012) | range 20–9,860 ppb already covers both forms; **central 38 → 444 ppb** (pooled midpoint, sqrt(20 × 9,860)) |
+| Linalool | unspecified | (R) 9–11 ppb, (S) 35–40 ppb in air (Christoph 1983, GC-O) | range 0.79–1,000 ppb already covers both forms; **central 10 → 28.1 ppb** (pooled midpoint, sqrt(0.79 × 1,000)) |
 | Fixolide (tonalide) | unspecified | none found ((R) and (S) records in PubChem have no odour data) | none; threshold remains a guess |
 | Hedione | **mixture** (was unspecified) | isomer recognition thresholds 15–240 ppb (Leffingwell) not pooled | none: the 0.030 ppb central was measured on the 10:90 cis:trans blend (Chapuis 2011) |
+
+Central values (Adelene, 2026-12-21): for the pooled identities the
+central threshold is the geometric midpoint of the pooled range, the same
+rule as for other conflicting sources, rather than the value measured on the
+unspecified material. This makes Mixture 1 open floral rather than citrus
+(see docs/validation_protocol.md, priority 1).
 
 PubChem's automatic retrieval adds nothing here: of the stereo forms
 ((R)/(S)-limonene, (R)/(S)-linalool, (R)/(S)-tonalide) only (R)-limonene has
@@ -77,9 +83,9 @@ record) and none has a threshold. No descriptor disagreement was flagged.
 
 | ingredient | vapour pressure (Pa) | odour threshold (ppb) | notes / conflicts |
 |---|---|---|---|
-| Dipentene | 207 (HSDB, Boublik, extrapolated) – high | 38 (Nagata, air) – medium | Enantiomer thresholds 200–9,860 ppb (Leffingwell, Abraham): range covers them |
+| Dipentene | 207 (HSDB, Boublik, extrapolated) – high | 444 (pooled midpoint; was 38, Nagata, air) – medium | Enantiomer thresholds 200–9,860 ppb (Leffingwell, Abraham): range covers them |
 | Limonene | 264 (HSDB, Yaws) – high | 38 (Nagata) – medium | (R)-(+): 200 ppb Leffingwell vs 9,860 ppb Abraham – >100x conflict |
-| Linalool | 21 (HSDB; ICSC) – high | 10 (Christoph GC-O: R 9–11, S 35–40) – low | Symrise 0.79 ppb vs Abraham/OECD ~1,000 ppb: ~1000x conflict |
+| Linalool | 21 (HSDB; ICSC) – high | 28.1 (pooled midpoint; was 10, Christoph GC-O: R 9–11, S 35–40) – low | Symrise 0.79 ppb vs Abraham/OECD ~1,000 ppb: ~1000x conflict |
 | Benzyl acetate | 23.6 (HSDB, Daubert & Danner) – high | **guess** 10 | ICSC lists 190 Pa (outlier). No air threshold found |
 | Aubepine (p-anisaldehyde) | 4.39 (HSDB, Ohe, extrapolated) – medium | **guess** 8 | ASSUMPTION identity (see above) |
 | DMBCA | 2.9 (ChemicalBook 1.9–2.9) – medium | **guess** 20 | Parchem 6.7 Pa (likely estimate) |

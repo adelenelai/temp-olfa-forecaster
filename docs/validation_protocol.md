@@ -78,12 +78,14 @@ model's dominant-note timeline.
 
 ## 4. Priorities: test first where the models disagree
 
-1. **The opening of Mixture 1.** The full model gives citrus for only about
-   the first 24 s, then floral. The baseline keeps citrus until about
-   2.5 min. Whether citrus leads at all is sensitive to the benzyl acetate
-   vapour pressure: with the rejected ICSC value (190 Pa, see PROVENANCE.md)
-   both models open floral. Use TDS sampling at 15 s, 30 s, 1 min, 2 min
-   and 5 min.
+1. **The opening of Mixture 1.** Both models now open floral: citrus
+   (dipentene) is perceived for about 12 min but never leads. This rests on
+   dipentene's threshold, now the pooled midpoint over racemic limonene and
+   its (R) and (S) forms (444 ppb, range 20–9,860). With the earlier central
+   (38 ppb, measured on the racemate) the full model gave citrus for the
+   first 24 s and the baseline until about 2.5 min. So whether a perfumer
+   smells citrus first is a direct test of that threshold. Use TDS sampling
+   at 15 s, 30 s, 1 min, 2 min and 5 min.
 2. **The late phase of Mixture 1.** The full model has musk leading from
    about 15 h and nothing perceived from about 40 h. The baseline has fruity lasting to 48 h and musk never leading. This depends on the guessed
    Fixolide and Peach Pure thresholds, so run B1 first.
@@ -104,8 +106,8 @@ model's dominant-note timeline.
    baseline stays floral throughout.
 
    Measure this with A1, A2 and B3 on both versions. Note that the opening
-   changes very little in either model: limonene is perceived until about
-   16–19 min in both versions.
+   changes very little in either model: dipentene (racemic limonene) is perceived
+   until about 12–13 min in both versions.
 
 ## 5. Success criteria (fix before seeing the data)
 
