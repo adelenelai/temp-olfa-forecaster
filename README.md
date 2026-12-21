@@ -52,6 +52,44 @@ Excel BOM -> ingest -> resolve -> human sign-off -> enrich -> [hand-curated prop
 - **Blends:** a blend modelled by one compound (Peach Pure as
   gamma-undecalactone) uses that compound's CID.
 
+### Automated property retrieval (evidence only)
+
+```bash
+python -m src.cli fetch-properties          # add --refresh to ignore the cache
+```
+
+For each verified identity, this command fetches the PubChem PUG-View sections
+*Vapor Pressure*, *Odor Threshold* and *Odor*. Responses are cached in
+`data/cache/pubchem_pugview/`. It writes:
+- `data/processed/property_evidence.csv`: every entry, with value, unit,
+  converted value (Pa or ppb), temperature, measured or estimated, source, URL
+  and original text. Unparsed entries are kept with `parse_ok = False`.
+- `data/processed/properties_auto.csv`: one selected value per property.
+  - Vapour pressure: measured values at 20–30 °C are preferred.
+  - central = geometric midpoint of min and max; low = min; high = max.
+  - Descriptors are odour words taken from the *Odor* text.
+  - Hand overrides in `data/curated/property_overrides.csv` are applied on top,
+    with source "hand override (Adelene)".
+- `data/processed/property_comparison.csv` and `docs/property_comparison.md`:
+  auto values compared with the curated table.
+
+**Isomers.** `identity_specificity` in `identity_overrides.csv` is one of:
+- `exact_isomer`: the structure, including any stereochemistry, is fully defined;
+- `unspecified`: racemate, or stereochemistry not given;
+- `mixture`.
+
+Vapour pressure is pooled with the stereo-unspecified parent CID, because
+stereoisomers share it. Odour data are not pooled. If an exact isomer has no
+odour threshold of its own, the parent's is used, with the range widened 10×
+each side and a flag. Mixtures are treated as one component and flagged as an
+approximation.
+
+**RDKit** is used only to standardise structures (largest fragment, neutral,
+canonical), give a connectivity key for spotting stereoisomers, and run
+plausibility checks. It does not predict properties.
+
+The forecast does not read these files. It keeps using the hand-curated table.
+
 The one-off migration that seeded the sign-off sheet for the case study is
 described separately below. It is not part of this flow.
 

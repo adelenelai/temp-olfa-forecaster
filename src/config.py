@@ -25,3 +25,10 @@ CURATED_FILE = DATA_DIR / "curated" / "properties_curated.csv"
 # Grade / quality words removed from a BOM name before the second PubChem
 # search ("LINALOOL SYNTHETIC" -> "linalool"). Keep this list small.
 GRADE_WORDS = ("SYNTHETIC", "SYNTH", "EXTRA", "PURE", "NATURAL", "NAT", "FCC", "REFINED", "RECTIFIED")
+
+PUGVIEW_CACHE_DIR = DATA_DIR / "cache" / "pubchem_pugview"
+EVIDENCE_FILE = PROCESSED_DIR / "property_evidence.csv"
+AUTO_PROPERTIES_FILE = PROCESSED_DIR / "properties_auto.csv"
+PROPERTY_OVERRIDES_FILE = DATA_DIR / "curated" / "property_overrides.csv"
+COMPARISON_FILE = PROCESSED_DIR / "property_comparison.csv"
+COMPARISON_DOC = PROJECT_ROOT / "docs" / "property_comparison.md"

@@ -1,0 +1,52 @@
+ingredient,property,unit,n_values,flags,value,sources,central,low,high
+ALLYL CYCLOHEXYL PROPIONATE,vapour_pressure,Pa,0,no parsable value in PubChem,,,,,
+ALLYL CYCLOHEXYL PROPIONATE,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+ALLYL CYCLOHEXYL PROPIONATE,descriptors,,0,,,,,,
+AMBROXAN,vapour_pressure,Pa,0,no parsable value in PubChem,,,,,
+AMBROXAN,odour_threshold,ppb,0,isomer-specific odour data missing; no parsable value in PubChem,,,,,
+AMBROXAN,descriptors,,0,isomer-specific odour data missing,,,,,
+AUBEPINE PARA CRESOL,vapour_pressure,Pa,1,estimated values only,,Hazardous Substances Data Bank (HSDB),4.3862938,4.3862938,4.3862938
+AUBEPINE PARA CRESOL,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+AUBEPINE PARA CRESOL,descriptors,,1,,sweet; powdery; spicy; creamy; fruity; vanilla; hay; almond; anise,Hazardous Substances Data Bank (HSDB),,,
+BENZYL ACETATE EXTRA,vapour_pressure,Pa,3,,,"Hazardous Substances Data Bank (HSDB); ILO-WHO International Chemical Safety Cards (ICSCs); PAC Chemical Database, U.S. Department of Energy",66.95983019691731,23.597994,190.0
+BENZYL ACETATE EXTRA,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+BENZYL ACETATE EXTRA,descriptors,,3,,fruity; floral; jasmine; sweet; fresh,Hazardous Substances Data Bank (HSDB),,,
+BENZYL BENZOATE,vapour_pressure,Pa,2,,,"Hazardous Substances Data Bank (HSDB); PAC Chemical Database, U.S. Department of Energy",0.029596282876528938,0.02933084,0.029864128
+BENZYL BENZOATE,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+BENZYL BENZOATE,descriptors,,2,,balsamic; almond; faint,Hazardous Substances Data Bank (HSDB),,,
+DIMETHYL BENZYL CARBINYL ACETATE,vapour_pressure,Pa,0,no parsable value in PubChem,,,,,
+DIMETHYL BENZYL CARBINYL ACETATE,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+DIMETHYL BENZYL CARBINYL ACETATE,descriptors,,0,,,,,,
+DIPENTENE,vapour_pressure,Pa,1,estimated values only,,Hazardous Substances Data Bank (HSDB),206.6491,206.6491,206.6491
+DIPENTENE,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+DIPENTENE,descriptors,,1,,citrus,Hazardous Substances Data Bank (HSDB),,,
+DPG,vapour_pressure,Pa,1,approximation: mixture treated as one component; estimated values only,,Hazardous Substances Data Bank (HSDB),3.99966,3.99966,3.99966
+DPG,odour_threshold,ppb,0,approximation: mixture treated as one component; no parsable value in PubChem,,,,,
+DPG,descriptors,,1,approximation: mixture treated as one component,odourless,Hazardous Substances Data Bank (HSDB),,,
+ETHYL MALTOL,vapour_pressure,Pa,0,no parsable value in PubChem,,,,,
+ETHYL MALTOL,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+ETHYL MALTOL,descriptors,,0,,,,,,
+EVERNYL,vapour_pressure,Pa,0,no parsable value in PubChem,,,,,
+EVERNYL,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+EVERNYL,descriptors,,0,,,,,,
+FIXOLIDE,vapour_pressure,Pa,2,temperature not stated,,"Haz-Map, Information on Hazardous Chemicals and Occupational Diseases; Hazardous Substances Data Bank (HSDB)",0.06826086400000002,0.068260864,0.06826086400000002
+FIXOLIDE,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+FIXOLIDE,descriptors,,1,,musk,Hazardous Substances Data Bank (HSDB),,,
+HEDIONE,vapour_pressure,Pa,0,no parsable value in PubChem,,,,,
+HEDIONE,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+HEDIONE,descriptors,,0,,,,,,
+HEXYL SALICYLATE,vapour_pressure,Pa,0,no parsable value in PubChem,,,,,
+HEXYL SALICYLATE,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+HEXYL SALICYLATE,descriptors,,0,,,,,,
+LIMONENE,vapour_pressure,Pa,3,pooled with stereo-unspecified parent,,"Hazardous Substances Data Bank (HSDB); ILO-WHO International Chemical Safety Cards (ICSCs); PAC Chemical Database, U.S. Department of Energy",223.9547641824125,190.0,263.97756
+LIMONENE,odour_threshold,ppb,0,isomer-specific odour data missing; no parsable value in PubChem,,,,,
+LIMONENE,descriptors,,1,,citrus,Hazardous Substances Data Bank (HSDB),,,
+LINALOOL SYNTHETIC,vapour_pressure,Pa,2,,,Hazardous Substances Data Bank (HSDB); ILO-WHO International Chemical Safety Cards (ICSCs),21.098866272859308,21.0,21.198198
+LINALOOL SYNTHETIC,odour_threshold,ppb,2,,,"Haz-Map, Information on Hazardous Chemicals and Occupational Diseases; Hazardous Substances Data Bank (HSDB)",1000.0,1000.0,1000.0
+LINALOOL SYNTHETIC,descriptors,,4,,citrus; lavender; floral; camphoraceous; terpenic; spicy; woody; fresh,Hazardous Substances Data Bank (HSDB),,,
+PEACH PURE,vapour_pressure,Pa,0,approximation: mixture treated as one component; no parsable value in PubChem,,,,,
+PEACH PURE,odour_threshold,ppb,0,approximation: mixture treated as one component; no parsable value in PubChem,,,,,
+PEACH PURE,descriptors,,0,approximation: mixture treated as one component,,,,,
+SAFRANAL,vapour_pressure,Pa,0,no parsable value in PubChem,,,,,
+SAFRANAL,odour_threshold,ppb,0,no parsable value in PubChem,,,,,
+SAFRANAL,descriptors,,0,,,,,,

@@ -164,6 +164,38 @@ def cmd_migrate_curated_identities(args):
 
 
 # ---------------------------------------------------------------------
+# Automated property retrieval (evidence + comparison; the model does not read it)
+# ---------------------------------------------------------------------
+
+def cmd_fetch_properties(args):
+    from .properties import (apply_overrides, build_evidence, compare, rdkit_checks,
+                             select_properties)
+    from .property_report import write_report
+
+    ov = pd.read_csv(config.OVERRIDES_FILE, dtype=str).fillna("")
+    ov = ov[ov["match_status"].str.lower() == "verified"]
+    props = pd.read_csv(config.PROPERTIES_FILE, dtype=str).fillna("")
+    ids = ov[["ingredient_raw", "pubchem_cid", "identity_specificity"]].merge(
+        props[["pubchem_cid", "molecular_weight_g_mol", "isomeric_smiles"]].drop_duplicates("pubchem_cid"),
+        on="pubchem_cid", how="inner").rename(columns={"molecular_weight_g_mol": "mw_g_mol", "isomeric_smiles": "smiles"})
+    if len(ids) < len(ov):
+        print("Not enriched yet (run enrich):", sorted(set(ov["ingredient_raw"]) - set(ids["ingredient_raw"])))
+
+    evidence = build_evidence(ids, config.PUGVIEW_CACHE_DIR, refresh=args.refresh)
+    evidence.to_csv(config.EVIDENCE_FILE, index=False)
+    auto = apply_overrides(select_properties(evidence, ids), config.PROPERTY_OVERRIDES_FILE)
+    auto.to_csv(config.AUTO_PROPERTIES_FILE, index=False)
+    checks = rdkit_checks(ids, auto)
+    curated = pd.read_csv(config.CURATED_FILE, dtype=str).fillna("")
+    comp = compare(ids, auto, curated, checks)
+    comp.to_csv(config.COMPARISON_FILE, index=False)
+    write_report(comp, evidence, config.COMPARISON_DOC)
+
+    print(f"Evidence rows: {len(evidence)} ({int(evidence['parse_ok'].fillna(False).sum())} parsed)")
+    print(f"Written: {config.EVIDENCE_FILE}, {config.AUTO_PROPERTIES_FILE}, {config.COMPARISON_FILE}, {config.COMPARISON_DOC}")
+
+
+# ---------------------------------------------------------------------
 # Forecast (evaporation -> headspace -> intensity -> notes)
 # ---------------------------------------------------------------------
 
@@ -275,6 +307,16 @@ def main():
     )
 
     enrich_parser.set_defaults(func=cmd_enrich)
+
+    # Fetch properties command (evidence + comparison only)
+    fetch_parser = subparsers.add_parser(
+        "fetch-properties",
+        help="Fetch vapour pressure, odour threshold and odour text from PubChem PUG-View for verified "
+             "identities; write evidence, auto-selected values and a comparison with the curated table. "
+             "The forecast does not read these.",
+    )
+    fetch_parser.add_argument("--refresh", action="store_true", help="Ignore the local cache and re-download.")
+    fetch_parser.set_defaults(func=cmd_fetch_properties)
 
     # ONE-OFF migration command (case study only; not part of the regular pipeline)
     migrate_parser = subparsers.add_parser(
